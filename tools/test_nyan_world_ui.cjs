@@ -45,9 +45,11 @@ async function fixture(owner,applicant=false){
  assert.equal(a.calls[1].data.name,"New");
  a.click("Страны");
  const countryNames=()=>[...a.w.document.querySelectorAll("#country-list > .card > h2")].map(n=>n.textContent);
- assert.deepEqual(countryNames(),["A","B"]);
+ assert.deepEqual(countryNames(),["B","A"],"free countries first");
  const filter=a.w.document.getElementById("country-filter");filter.value="free";filter.dispatchEvent(new a.w.Event("change"));
  assert.deepEqual(countryNames(),["B"]);
+ const search=a.w.document.getElementById("country-search");search.value="missing";search.dispatchEvent(new a.w.Event("input"));assert.match(a.w.document.getElementById("country-list").textContent,/ничего не найдено/);search.value="";search.dispatchEvent(new a.w.Event("input"));
+ a.click("B");assert.deepEqual(countryNames(),["B"]);a.click("Все буквы");
  a.click("Кабинет");a.click("Страны");assert.equal(a.w.document.getElementById("country-filter").value,"free");
  a.data.countries[1].occupied=true;
  a.click("Обновить");await tick();await tick();
@@ -93,5 +95,16 @@ async function fixture(owner,applicant=false){
  join.data.my_country_id=2;join.data.countries[1].frozen=0;join.data.countries[1].occupied=true;
  join.click("Обновить");await tick();await tick();join.click("Кабинет");join.click("Первое решение");
  assert.ok(join.w.document.querySelector("#fields textarea"),"approved player gets ordinary decision form");
- join.close();console.log("OK: owner forms, player request, moderation, explicit apply, retry ID and role navigation");
+ join.close();
+ const catalog=await fixture(true);
+ catalog.data.countries=[
+ {id:11,name:"Япония",player_id:null,occupied:false,indicators:{}},
+ {id:12,name:"Бельгия",player_id:null,occupied:false,indicators:{}},
+ {id:13,name:"Германия",player_id:42,occupied:true,indicators:{}}];
+ catalog.click("Обновить");await tick();await tick();catalog.click("Страны");
+ const titles=()=>[...catalog.w.document.querySelectorAll("#country-list > .card > h2")].map(n=>n.textContent);
+ assert.deepEqual(titles(),["🇧🇪 Бельгия","🇯🇵 Япония","🇩🇪 Германия"]);
+ catalog.click("Я");assert.deepEqual(titles(),["🇯🇵 Япония"]);
+ catalog.click("Все буквы");assert.equal(titles().length,3);
+ catalog.close();console.log("OK: owner forms, player request, moderation, explicit apply, retry ID and role navigation");
 })().catch(e=>{console.error(e);process.exit(1)});
