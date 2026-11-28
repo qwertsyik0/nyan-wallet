@@ -27,7 +27,7 @@
         const target = new URL("./nyan-world.html", location.href);
         target.search = location.search;
         target.hash = location.hash;
-        target.searchParams.set("v", "20261129-loading3");
+        target.searchParams.set("v", "20261129-direct4");
         target.searchParams.set("_world_open", String(Date.now()));
         location.href = target.href;
       });

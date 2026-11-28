@@ -17,7 +17,7 @@ async function run(){
  assert.equal(target.pathname,"/nyan-world.html");
  assert.equal(target.hash,"#tgWebAppData=signed");
  assert.equal(target.searchParams.get("countries"),"free");
- assert.equal(target.searchParams.get("v"),"20261129-loading3");
+ assert.equal(target.searchParams.get("v"),"20261129-direct4");
  assert.match(target.searchParams.get("_world_open"),/^\d+$/);
  assert.equal(button.querySelector("img").getAttribute("src"),"./assets/nyan-world/globe.webp");
  assert.ok(button.classList.contains("nyan-world-entry"));
