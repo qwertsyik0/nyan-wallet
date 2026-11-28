@@ -37,7 +37,8 @@
           for (const [key, value] of current.searchParams.entries()) {
             if (!["startapp", "tgWebAppStartParam"].includes(key)) target.searchParams.set(key, value);
           }
-          target.searchParams.set("v", "20261127-world-direct1");
+          target.searchParams.set("v", "20261129-loading3");
+          target.searchParams.set("_world_open", String(Date.now()));
           target.hash = current.hash;
           window.location.replace(target.toString());
           return;
@@ -659,7 +660,7 @@
 <script src="./finance-workspace-entry.js?v=20261031-cloudflare-api1"></script>
 <script src="./profile_overview.js?v=20261031-cloudflare-api1"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{const host=document.getElementById("wallet-view");if(!host)return;const a=document.createElement("a");a.textContent="🌍 один вопрос // +370 лапкоинов";a.className="card";a.style.cssText="display:block;margin:16px 0;padding:18px;border-radius:20px;background:#fff0f6;color:#922954;text-decoration:none";const u=new URL("./nyan-world-survey.html",location.href);u.search=location.search;u.hash=location.hash;a.href=u.href;host.prepend(a)});</script>
-<script src="./nyan-world-entry.js?v=20261125-card1"></script>
+<script src="./nyan-world-entry.js?v=20261129-loading3"></script>
 <script src="./wallet-tools-entry.js?v=20261126-1"></script>
 <script src="./world-hub-entry.js?v=1"></script>
 <script src="./wallet-plus-entry.js?v=20261126-plus2"></script>

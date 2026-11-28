@@ -6,11 +6,19 @@ const source=fs.readFileSync(path.resolve(__dirname,"../nyan-world-entry.js"),"u
 const tick=()=>new Promise(r=>setTimeout(r,0));
 async function run(){
  const dom=new JSDOM('<head></head><body><main id="wallet-view"><header></header><button id="nyid-front-open">ID</button><button id="nyan-vip-open">VIP</button><section id="wallet-card"></section><section class="actions" hidden><button id="nyan-world-open">old world</button></section></main></body>',{runScripts:"outside-only",url:"https://example.test/index.html"});
- const w=dom.window;w.eval(source);await tick();
+ const w=dom.window;w.eval(source.replace('location.href = target.href;', 'window.__worldTarget = target.href;'));await tick();
  let button=w.document.getElementById("nyan-world-open");
  assert.equal(w.document.getElementById("nyan-vip-open").nextElementSibling,button);
  assert.equal(button.nextElementSibling.id,"wallet-card");
  assert.equal(button.hidden,false);
+ w.history.replaceState(null,"","?countries=free#tgWebAppData=signed");
+ button.click();
+ const target=new URL(w.__worldTarget);
+ assert.equal(target.pathname,"/nyan-world.html");
+ assert.equal(target.hash,"#tgWebAppData=signed");
+ assert.equal(target.searchParams.get("countries"),"free");
+ assert.equal(target.searchParams.get("v"),"20261129-loading3");
+ assert.match(target.searchParams.get("_world_open"),/^\d+$/);
  assert.equal(button.querySelector("img").getAttribute("src"),"./assets/nyan-world/globe.webp");
  assert.ok(button.classList.contains("nyan-world-entry"));
  assert.equal(w.document.querySelectorAll("#nyan-world-open").length,1);

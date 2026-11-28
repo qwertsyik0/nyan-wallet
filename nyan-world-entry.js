@@ -24,7 +24,12 @@
       button.removeAttribute("aria-hidden");
       button.innerHTML = '<img class="nyan-world-entry-icon" src="./assets/nyan-world/globe.webp" width="52" height="52" alt="" aria-hidden="true"><span class="nyan-world-entry-copy"><strong>NYAN WORLD</strong><small>твоя страна, бюджет и решения</small></span><svg class="nyan-world-entry-chevron" width="18" height="24" viewBox="0 0 18 24" fill="none" aria-hidden="true"><path d="m6 5 6 7-6 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       button.addEventListener("click", () => {
-        location.href = "./nyan-world.html" + location.search + location.hash;
+        const target = new URL("./nyan-world.html", location.href);
+        target.search = location.search;
+        target.hash = location.hash;
+        target.searchParams.set("v", "20261129-loading3");
+        target.searchParams.set("_world_open", String(Date.now()));
+        location.href = target.href;
       });
     }
     const anchor = document.getElementById("nyan-vip-open") || document.getElementById("nyid-front-open");
