@@ -12,8 +12,32 @@ function card(title){const n=el("section",undefined,"card");if(title)n.append(el
 function date(v){return v?new Date(v).toLocaleString("ru-RU",{timeZone:"Europe/Moscow"})+" мск":""}
 function amount(v){return Number(v||0).toLocaleString("ru-RU")}
 function co(id){return state.countries.find(x=>x.id===Number(id))}
-async function api(path,body){if(!tg?.initData)throw Error("Открой NYAN WORLD внутри Telegram через Nyan Wallet");const r=await fetch(API+"/api/world"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":tg.initData},body:body?JSON.stringify(body):undefined,cache:"no-store"});let d;try{d=await r.json()}catch{throw Error("Сервер пока не подключён. Нужна установка NYAN WORLD на VPS")}if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Проверь заполнение полей");return d}
-async function load(){try{status.className="";status.textContent="Загружаем…";state=await api("/state"+(selectedSeason?"?season_id="+selectedSeason:""));status.textContent="";render();window.NyanWorldRules?.restore(state.season?.id)}catch(e){status.className="error";status.textContent=e.message}}
+async function api(path,body){
+ if(!tg?.initData)throw Error("Открой NYAN WORLD внутри Telegram через Nyan Wallet");
+ const controller=new AbortController();let timer;
+ const operation=(async()=>{
+  const r=await fetch(API+"/api/world"+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":tg.initData},body:body?JSON.stringify(body):undefined,cache:"no-store",signal:controller.signal});
+  let d;try{d=await r.json()}catch{throw Error("Сервер вернул неполный ответ. Нажми «Обновить».")}
+  if(!r.ok)throw Error(typeof d?.detail==="string"?d.detail:"Ошибка сервера ("+r.status+"). Нажми «Обновить».");
+  return d;
+ })();
+ const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error("Ответ не получен за 20 секунд. Нажми «Обновить» или проверь соединение."));controller.abort()},20000)});
+ try{return await Promise.race([operation,deadline])}finally{clearTimeout(timer)}
+}
+let loadGeneration=0;
+async function load(){
+ const generation=++loadGeneration;
+ try{
+  status.className="";status.textContent="Загружаем…";
+  const next=await api("/state"+(selectedSeason?"?season_id="+selectedSeason:""));
+  if(generation!==loadGeneration)return;
+  if(!next||!["countries","requests","ledger","audit","notices"].every(k=>Array.isArray(next[k])))throw Error("Не удалось прочитать данные кабинета. Нажми «Обновить».");
+  state=next;render();status.textContent="";window.NyanWorldRules?.restore(state.season?.id)
+ }catch(e){
+  if(generation!==loadGeneration)return;
+  status.className="error";status.textContent=e.message||"Не удалось загрузить кабинет. Нажми «Обновить».";
+ }
+}
 async function act(kind,data,key=operationId()){return api("/actions",{kind,data,operation_id:key})}
 function operationId(){if(typeof window.crypto?.randomUUID==="function")return window.crypto.randomUUID();const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}
 function field(label,value="",type="text",options){const l=el("label",label);const n=el(options?"select":type==="textarea"?"textarea":"input");if(!options&&type!=="textarea")n.type=type;if(options)for(const [v,t] of options){const o=el("option",t);o.value=v;n.append(o)}n.value=value??"";if(type==="number"){n.step="1";n.max="1000000000000000";n.min="-1000000000000000"}l.append(n);document.getElementById("fields").append(l);return n}
