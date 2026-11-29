@@ -1,6 +1,7 @@
 """NYAN WORLD: owner-controlled season budgets and moderated written decisions."""
 from __future__ import annotations
 import json
+import hashlib
 from html import escape
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -53,6 +54,21 @@ audit = Table("nw_audit", m, Column("id", Integer, primary_key=True),
 notices = Table("nw_notices", m, Column("id", Integer, primary_key=True),
     Column("user_id", BigInteger, nullable=False), Column("body", Text, nullable=False),
     Column("is_read", Integer, nullable=False), Column("created_at", DateTime(timezone=True), nullable=False))
+assets = Table("nw_assets", m, Column("id", Integer, primary_key=True),
+    Column("season_id", Integer, nullable=False), Column("country_id", Integer, nullable=False),
+    Column("request_id", Integer, nullable=True, unique=True),
+    Column("title", String(160), nullable=False), Column("description", Text, nullable=False),
+    Column("status", String(24), nullable=False), Column("remaining", Integer, nullable=False),
+    Column("investment", BigInteger, nullable=False), Column("income", BigInteger, nullable=False),
+    Column("expense", BigInteger, nullable=False), Column("condition", Integer, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False))
+asset_periods = Table("nw_asset_periods", m, Column("id", Integer, primary_key=True),
+    Column("season_id", Integer, nullable=False), Column("country_id", Integer, nullable=False),
+    Column("asset_id", Integer, nullable=False), Column("operation_id", String(36), nullable=False),
+    Column("income", BigInteger, nullable=False), Column("expense", BigInteger, nullable=False),
+    Column("event", String(300), nullable=False), Column("created_at", DateTime(timezone=True), nullable=False),
+    UniqueConstraint("asset_id", "operation_id", name="uq_nw_asset_period"))
 WORLD_CHAT_URL = "https://t.me/+Zi1PggBzzJ9hZDEy"
 def registration_approved(c, r, co):
     season = row(c, seasons, r["season_id"])
@@ -210,6 +226,83 @@ def apply_effects(c,r,uid,key):
         notify(c,co["player_id"],f"Применены последствия заявки #{r['id']} для страны {co['name']}.\n"
             +effect_description(c,e)+f"\nБюджет: {co['budget']}",mirror=False)
 
+ASSET_STATES = {"building", "operating", "suspended", "retired"}
+
+def save_asset(c, d, uid, key):
+    co=row(c,countries,integer(d.get("country_id"),"страна",1))
+    if co["season_id"]!=c.execute(select(settings.c.active_season_id)).scalar_one():
+        fail("Выбери текущий сезон")
+    old=row(c,assets,integer(d["id"],"актив",1)) if d.get("id") is not None else None
+    if old and (old["country_id"]!=co["id"] or old["status"]=="retired"):
+        fail("Актив нельзя переместить или изменить после списания")
+    status=d.get("status")
+    if status not in ASSET_STATES: fail("Неизвестный статус актива")
+    remaining=integer(d.get("remaining",0),"периодов до запуска",0,365)
+    condition=integer(d.get("condition",100),"состояние",0,100)
+    if status=="building" and remaining==0: fail("Укажи срок строительства")
+    if status=="operating" and (remaining or condition==0): fail("Актив не готов к работе")
+    values=dict(title=string(d.get("title"),"название",160),
+        description=string(d.get("description",""),"описание",5000,False),
+        status=status,remaining=remaining,condition=condition,
+        income=integer(d.get("income",0),"доход актива",0),
+        expense=integer(d.get("expense",0),"расход актива",0),updated_at=now())
+    if old:
+        c.execute(assets.update().where(assets.c.id==old["id"]).values(**values))
+    else:
+        request_id=d.get("request_id")
+        if request_id is not None:
+            r=row(c,requests,integer(request_id,"заявка",1))
+            if r["country_id"]!=co["id"] or r["kind"]!="decision" or r["status"]!="completed":
+                fail("Свяжи актив с выполненным государственным решением этой страны")
+            investment=max(0,-effects(json.loads(r["effects"]))["budget_delta"])
+        else:
+            investment=integer(d.get("investment",0),"вложения",0)
+            if investment: money(c,co,-investment,"Создание актива: "+values["title"],key,uid)
+        c.execute(assets.insert().values(season_id=co["season_id"],country_id=co["id"],
+            request_id=request_id,investment=investment,created_at=now(),**values))
+    notify(c,co["player_id"],"Актив государства: "+values["title"]+"\nРеестр активов обновлён.")
+
+def asset_cycle(c, co, key):
+    total_income=total_expense=0
+    events=[]
+    rows=c.execute(select(assets).where(assets.c.country_id==co["id"],
+        assets.c.status!="retired").order_by(assets.c.id)).mappings().all()
+    for a in rows:
+        income=expense=0
+        event=""
+        status=a["status"]; remaining=a["remaining"]; condition=a["condition"]
+        if status=="building":
+            remaining-=1
+            if remaining==0:
+                status="operating" if condition else "suspended"
+                event="Строительство завершено. Доход с будущего периода." if condition else "Строительство завершено. Требуется восстановление."
+            else: event=f"Строительство продолжается. Осталось периодов: {remaining}"
+        elif status=="operating":
+            # Stable per operation. Retries cannot reroll events.
+            chance=int(hashlib.sha256(f"{key}:{a['id']}".encode()).hexdigest()[:8],16)%100
+            income=a["income"]*condition//100; expense=a["expense"]
+            condition=max(0,condition-1)
+            if chance<10:
+                income=income*120//100
+                event="Удачный период. Дополнительная выручка."
+            elif chance<20:
+                income=income*70//100
+                expense+=a["expense"]//4
+                condition=max(0,condition-7)
+                event="Технический сбой. Снижение выручки и дополнительные расходы."
+            else: event="Штатная работа."
+            if condition==0:
+                status="suspended"
+                event+=" Эксплуатация приостановлена."
+        else: event="Актив приостановлен. Начислений нет."
+        total_income+=income; total_expense+=expense
+        c.execute(assets.update().where(assets.c.id==a["id"]).values(
+            status=status,remaining=remaining,condition=condition,updated_at=now()))
+        c.execute(asset_periods.insert().values(season_id=co["season_id"],country_id=co["id"],
+            asset_id=a["id"],operation_id=key,income=income,expense=expense,event=event,created_at=now()))
+        events.append(f"{a['title']}: {event} Доход {income}, расход {expense}.")
+    return total_income,total_expense,events
+
 class Action(BaseModel):
     model_config=ConfigDict(extra="forbid")
     operation_id: UUID
@@ -220,6 +313,8 @@ def perform(c,user,p):
     uid=int(user["id"]); d=p.data; key=str(p.operation_id)
     player_ops={"submit","resubmit","withdraw","read_notices"}
     if p.kind not in player_ops: owner(user)
+    if p.kind=="asset_save":
+        save_asset(c,d,uid,key); return
     if p.kind=="read_notices":
         c.execute(notices.update().where(notices.c.user_id==uid).values(is_read=1))
         return
@@ -322,7 +417,14 @@ def perform(c,user,p):
         if p.kind=="budget":
             money(c,co,integer(d.get("delta"),"сумма"),reason,key,uid)
         elif p.kind=="cycle":
-            money(c,co,co["income"]-co["expense"],reason,key,uid)
+            extra_income,extra_expense,events=asset_cycle(c,co,key)
+            income=co["income"]+extra_income; expense=co["expense"]+extra_expense
+            money(c,co,income-expense,reason,key,uid)
+            if events:
+                notify(c,co["player_id"] or core.OWNER_TELEGRAM_ID,
+                    f"Финансовый отчёт: {co['name']}\n{reason}\nДоход: {income}\nРасход: {expense}\n"
+                    f"Сальдо: {income-expense:+d}\nКазна: {co['budget']}\n\n"+ "\n".join(events))
+                return
         else:
             target=row(c,countries,integer(d.get("recipient_id"),"получатель",1))
             amount=integer(d.get("amount"),"сумма",1)
@@ -333,6 +435,8 @@ def perform(c,user,p):
     if p.kind=="reverse":
         entry=row(c,ledger,integer(d.get("id"),"операция",1))
         reason=string(d.get("reason"),"причина исправления",1000)
+        if c.execute(select(asset_periods.c.id).where(asset_periods.c.operation_id==entry["group_key"])).first():
+            fail("Период с активами нельзя обратить автоматически. Исправь бюджет и состояние активов отдельно.")
         group=c.execute(select(ledger).where(ledger.c.group_key==entry["group_key"]).order_by(ledger.c.id)).mappings().all()
         if any(e["reversal_of"] is not None for e in group): fail("Операцию исправления нельзя отменять повторно")
         if c.execute(select(ledger.c.id).where(ledger.c.reversal_of.in_([e["id"] for e in group]))).first():
@@ -425,7 +529,14 @@ def state(season_id:int|None=None,x_telegram_init_data:str=Header(default="",ali
         for r in result_requests: r["effects"]=json.loads(r["effects"])
         ls=select(ledger).where(ledger.c.season_id==sid)
         if not admin: ls=ls.where(ledger.c.country_id==own["id"] if own else ledger.c.id==-1)
-        return {"ok":True,"is_owner":admin,"season":season,"active_season_id":c.execute(select(settings.c.active_season_id)).scalar_one(),
+        aq=select(assets).where(assets.c.season_id==sid)
+        apq=select(asset_periods).where(asset_periods.c.season_id==sid)
+        if not admin:
+            aq=aq.where(assets.c.country_id==own["id"] if own else assets.c.id==-1)
+            apq=apq.where(asset_periods.c.country_id==own["id"] if own else asset_periods.c.id==-1)
+        return {"assets":[dict(a) for a in c.execute(aq.order_by(assets.c.id)).mappings()],
+            "asset_periods":[dict(a) for a in c.execute(apq.order_by(asset_periods.c.id.desc()).limit(500)).mappings()],
+            "ok":True,"is_owner":admin,"season":season,"active_season_id":c.execute(select(settings.c.active_season_id)).scalar_one(),
             "seasons":[dict(r) for r in c.execute(select(seasons).order_by(seasons.c.id.desc())).mappings()] if admin else [],
             "countries":cs,"my_country_id":own["id"] if own else None,"requests":result_requests,
             "ledger":[dict(r) for r in c.execute(ls.order_by(ledger.c.id.desc()).limit(300)).mappings()],

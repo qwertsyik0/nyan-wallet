@@ -73,6 +73,31 @@ class WorldTest(unittest.TestCase):
             results=list(pool.map(lambda _:run(), range(2)))
         self.assertEqual(results,[200,200])
         self.assertEqual(self.state()["countries"][0]["budget"],1025)
+    def test_asset_lifecycle_and_exact_once(self):
+        rid=self.submit()
+        self.do("review",{"id":rid,"status":"approved","effects":{"budget_delta":-200}})
+        self.do("apply",{"id":rid})
+        data={"country_id":1,"request_id":rid,"title":"Plant","status":"building",
+              "remaining":1,"condition":100,"income":100,"expense":20}
+        self.do("asset_save",data,"player",code=403)
+        self.do("asset_save",data)
+        self.assertEqual(self.state()["countries"][0]["budget"],800)
+        self.assertEqual(self.state("other")["assets"],[])
+        self.do("asset_save",data,code=409)
+        key=str(uuid4());period={"country_id":1,"reason":"first period"}
+        self.do("cycle",period,key=key);self.do("cycle",period,key=key)
+        st=self.state()
+        self.assertEqual(st["assets"][0]["status"],"operating")
+        self.assertEqual(st["countries"][0]["budget"],800)
+        self.assertEqual(len(st["asset_periods"]),1)
+        self.do("cycle",{"country_id":1,"reason":"next period"})
+        st=self.state();p=st["asset_periods"][0]
+        self.assertEqual(st["countries"][0]["budget"],800+p["income"]-p["expense"])
+        self.assertEqual(len(st["asset_periods"]),2)
+        self.assertEqual(st["assets"][0]["investment"],200)
+        self.assertEqual(len(self.state("player")["assets"]),1)
+        self.do("reverse",{"id":st["ledger"][0]["id"],"reason":"undo"},code=400)
+
     def test_auth_and_private_state(self):
         self.assertEqual(self.client.get("/api/world/state").status_code,401)
         self.do("budget",{"country_id":1,"delta":100,"reason":"x"},"player",code=403)

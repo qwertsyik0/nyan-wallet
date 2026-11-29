@@ -134,7 +134,7 @@ function submitForm(c,r){if(!r&&!state.my_country_id)return registrationForm(c);
 function review(r){open("Рассмотреть заявку #"+r.id,()=>{const status=field("Решение",["approved","in_progress"].includes(r.status)?r.status:"approved","text",["approved","in_progress","needs_revision","rejected","cancelled"].map(k=>[k,names[k]])),comment=field("Комментарий организатора",r.comment,"textarea");const e=r.effects||{},delta=field("Изменение бюджета при применении последствий",e.budget_delta||0,"number"),income=field("Новый доход. Пусто: без изменений",e.income,"number"),expense=field("Новый расход. Пусто: без изменений",e.expense,"number"),debt=field("Новый долг. Пусто: без изменений",e.debt,"number"),target=field("Получатель перевода, если нужен",e.recipient_id||"","text",[["","Без перевода"],...state.countries.filter(c=>c.id!==r.country_id).map(c=>[c.id,c.name])]),sum=field("Сумма перевода",e.transfer_amount||"","number"),due=field("Плановый срок, по мск",r.due_at?new Date(new Date(r.due_at).getTime()+3*3600000).toISOString().slice(0,16):"","datetime-local"),ind=indicatorFields(e.indicators);document.getElementById("fields").append(el("p","Одобрение сохраняет последствия. Их применение выполняется отдельной кнопкой. Плановый срок служит ориентиром, автоматического списания нет.","muted"));return ()=>{const eff={budget_delta:num(delta),indicators:ind()};for(const [k,n] of [["income",income],["expense",expense],["debt",debt]])if(n.value!=="")eff[k]=num(n);if(target.value){eff.recipient_id=Number(target.value);eff.transfer_amount=num(sum)}return {kind:"review",data:{id:r.id,status:status.value,comment:comment.value,effects:eff,due_at:due.value?due.value+":00+03:00":""}}}})}
 function confirmAction(title,kind,data){open(title,()=>{document.getElementById("fields").append(el("p","Подтверди действие. Результат будет записан в историю."));return ()=>({kind,data})})}
 function showHistory(r){readOnly("История заявки #"+r.id,box=>{box.textContent="Загружаем…";api("/requests/"+r.id+"/history").then(d=>{box.replaceChildren();for(const item of d.items){const v=JSON.parse(item.body),n=el("div",undefined,"record");n.append(el("strong",names[v.status]||v.status),el("small",date(item.created_at)),el("p",v.body),el("p",v.comment));box.append(n)}}).catch(e=>box.textContent=e.message)})}
-function render(){app.replaceChildren();const nav=el("nav",undefined,"tabs");const tabs=[["overview","Кабинет"],["requests","Заявки"],["countries","Страны"],["ledger","Бюджет"]];if(state.is_owner)tabs.push(["admin","Управление"],["audit","История управления"]);for(const [key,title] of tabs){const b=button(title,()=>{tab=key;render()});b.setAttribute("aria-selected",String(tab===key));nav.append(b)}app.append(nav);
+function render(){app.replaceChildren();const nav=el("nav",undefined,"tabs");const tabs=[["overview","Кабинет"],["requests","Заявки"],["countries","Страны"],["ledger","Бюджет"],["assets","Активы"]];if(state.is_owner)tabs.push(["admin","Управление"],["audit","История управления"]);for(const [key,title] of tabs){const b=button(title,()=>{tab=key;render()});b.setAttribute("aria-selected",String(tab===key));nav.append(b)}app.append(nav);
 if(state.is_owner){const bar=el("div",undefined,"actions");bar.append(button("Новый сезон",()=>seasonForm()));if(state.seasons.length){const s=el("select");s.setAttribute("aria-label","Просматриваемый сезон");for(const se of state.seasons){const o=el("option",se.name+(se.id===state.active_season_id?" · текущий":""));o.value=se.id;s.append(o)}s.value=state.season?.id||"";s.onchange=()=>{selectedSeason=Number(s.value);load()};bar.append(s)}app.append(bar)}
 if(!state.season){app.append(card("Сезон готовится"));return}
 const se=state.season,own=co(state.my_country_id);
@@ -170,9 +170,67 @@ function drawCountries(){
 filter.onchange=()=>{countryFilter=filter.value;letter="";drawCountries()};search.oninput=()=>{letter="";drawCountries()};drawCountries()
 }
 if(tab==="requests"){const filter=el("select");filter.setAttribute("aria-label","Фильтр заявок");for(const [v,t] of [["open","Открытые"],["all","Все"],...Object.entries(names).filter(([k])=>["submitted","needs_revision","approved","in_progress","completed","rejected","cancelled"].includes(k))]){const o=el("option",t);o.value=v;filter.append(o)}app.append(filter);const list=el("div");app.append(list);function draw(){list.replaceChildren();const rows=state.requests.filter(r=>filter.value==="all"||filter.value==="open"?!["completed","rejected","cancelled"].includes(r.status)||filter.value==="all":r.status===filter.value);for(const r of rows){const n=card("#"+r.id+" · "+r.title);n.append(el("span",names[r.status],"chip"),el("p",(co(r.country_id)?.name||"Страна")+" · "+(kinds[r.kind]||r.kind)),el("p",r.body),el("small",date(r.updated_at)+" · версия "+r.revision));if(r.comment)n.append(el("p","Организатор: "+r.comment));if(r.due_at)n.append(el("p","Плановый срок: "+date(r.due_at)));const e=r.effects||{};if(Object.keys(e).length){const detail=el("div");for(const [k,label] of [["budget_delta","Изменение бюджета"],["income","Новый доход"],["expense","Новый расход"],["debt","Новый долг"],["transfer_amount","Перевод"]])if(e[k]!==undefined)detail.append(el("p",label+": "+amount(e[k])));for(const [k,v] of Object.entries(e.indicators||{}))detail.append(el("p",k+": "+amount(v)));n.append(detail)}const actions=el("div",undefined,"actions");actions.append(button("История",()=>showHistory(r)));if(state.is_owner){if(!["completed","rejected","cancelled"].includes(r.status))actions.append(button("Рассмотреть",()=>review(r)));if(["approved","in_progress"].includes(r.status))actions.append(button("Применить последствия",()=>confirmAction("Применить последствия заявки #"+r.id,"apply",{id:r.id}),"primary"))}else{if(r.status==="needs_revision")actions.append(button("Доработать",()=>submitForm(co(r.country_id),r)));if(["submitted","needs_revision"].includes(r.status))actions.append(button("Отозвать",()=>confirmAction("Отозвать заявку","withdraw",{id:r.id})))}n.append(actions);list.append(n)}if(!rows.length)list.append(el("p","Заявок с таким статусом нет","empty"))}filter.onchange=draw;draw()}
+if(tab==="assets")renderAssets();
 if(tab==="ledger"){const box=card("Операции государственных бюджетов");box.append(el("p","Валюта: "+se.currency+". Эти средства не связаны с лапкоинами.","muted"));for(const x of state.ledger){const n=el("div",undefined,"record");n.append(el("strong",(co(x.country_id)?.name||"Страна")+" · "+(x.delta>0?"+":"")+amount(x.delta)),el("p",x.reason),el("small",date(x.created_at)+" · остаток "+amount(x.balance_after)));if(state.is_owner&&!x.reversal_of)n.append(button("Исправить операцию",()=>open("Обратная операция",()=>{const reason=field("Причина исправления","","textarea");document.getElementById("fields").append(el("p","Для перевода будут обращены обе стороны. История сохранится."));return ()=>({kind:"reverse",data:{id:x.id,reason:reason.value}})})));box.append(n)}if(!state.ledger.length)box.append(el("p","Операций пока нет","empty"));app.append(box)}
 if(tab==="admin"){app.append(button("Редактор сводки",()=>{location.href="./nyan-world-news-editor.html"+location.search+location.hash},"primary"));const n=card("Управление сезоном");n.append(el("p","Участник только подаёт заявки. Изменения бюджетов и показателей выполняются по твоим решениям."),button("Настройки сезона",()=>seasonForm(se)));if(se.id!==state.active_season_id)n.append(button("Сделать текущим",()=>confirmAction("Выбрать сезон","select_season",{id:se.id})));n.append(button("Добавить страну",()=>countryForm()));app.append(n);for(const c of state.countries)app.append(countryCard(c))}
-if(tab==="audit"){const box=card("История управления");for(const a of state.audit){const n=el("div",undefined,"record");const labels={season:"Настройки сезона",select_season:"Выбор сезона",country:"Настройки страны",budget:"Изменение бюджета",transfer:"Перевод",cycle:"Расчёт доходов и расходов",reverse:"Исправление операции",submit:"Новая заявка",resubmit:"Доработка",withdraw:"Отзыв заявки",review:"Рассмотрение",apply:"Применение последствий",read_notices:"Чтение уведомлений"};n.append(el("strong",labels[a.kind]||a.kind),el("small",date(a.created_at)+" · ID "+a.actor_id));const p=JSON.parse(a.payload);if(p.title||p.name)n.append(el("p",p.title||p.name));if(p.reason||p.comment)n.append(el("p",p.reason||p.comment));if(p.country_id)n.append(el("p","Страна: "+(co(p.country_id)?.name||p.country_id)));box.append(n)}app.append(box)}
+if(tab==="audit"){const box=card("История управления");for(const a of state.audit){const n=el("div",undefined,"record");const labels={season:"Настройки сезона",select_season:"Выбор сезона",country:"Настройки страны",budget:"Изменение бюджета",transfer:"Перевод",cycle:"Расчёт доходов и расходов",asset_save:"Настройки актива",reverse:"Исправление операции",submit:"Новая заявка",resubmit:"Доработка",withdraw:"Отзыв заявки",review:"Рассмотрение",apply:"Применение последствий",read_notices:"Чтение уведомлений"};n.append(el("strong",labels[a.kind]||a.kind),el("small",date(a.created_at)+" · ID "+a.actor_id));const p=JSON.parse(a.payload);if(p.title||p.name)n.append(el("p",p.title||p.name));if(p.reason||p.comment)n.append(el("p",p.reason||p.comment));if(p.country_id)n.append(el("p","Страна: "+(co(p.country_id)?.name||p.country_id)));box.append(n)}app.append(box)}
+}
+const assetLabels={building:"Строительство",operating:"Работает",suspended:"Приостановлен",retired:"Списан"};
+let assetCountry=null;
+function assetForm(cid,a={}){
+ open(a.id?"Настройки актива":"Новый актив",()=>{
+  const title=field("Название",a.title||""),description=field("Описание",a.description||"","textarea");
+  const status=field("Статус",a.status||"building","text",Object.entries(assetLabels));
+  const remaining=field("Периодов до запуска",a.remaining??3,"number");
+  const condition=field("Состояние, %",a.condition??100,"number");
+  const income=field("Доход за период",a.income??0,"number"),expense=field("Расход за период",a.expense??0,"number");
+  let req,investment;
+  if(!a.id){
+   const used=new Set((state.assets||[]).map(x=>x.request_id));
+   req=field("Выполненная заявка","","text",[["","Без заявки"],...state.requests.filter(r=>r.country_id===cid&&r.kind==="decision"&&r.status==="completed"&&!used.has(r.id)).map(r=>[r.id,r.title])]);
+   investment=field("Новые вложения",0,"number");
+   document.getElementById("fields").append(el("p","При связи с выполненной заявкой повторного списания нет. Без заявки вложения списываются из казны.","muted"));
+  }
+  return ()=>({kind:"asset_save",data:{id:a.id,country_id:cid,title:title.value,description:description.value,status:status.value,remaining:num(remaining),condition:num(condition),income:num(income),expense:num(expense),...(a.id?{}:{request_id:req.value?Number(req.value):null,investment:req.value?0:num(investment)})}});
+ });
+}
+function renderAssets(){
+ const head=card("Активы государства");head.classList.add("hero-card");
+ head.append(el("p","Предприятия, энергетика и инфраструктура. Доходы и расходы действующих активов входят в расчётный период.","muted"));app.append(head);
+ if(!Array.isArray(state.assets)){head.append(el("p","Реестр ещё не подключён к серверу."));return}
+ const available=state.countries.filter(c=>state.is_owner||c.id===state.my_country_id);
+ if(!available.length){head.append(el("p","Сначала выбери страну."));return}
+ if(!available.some(c=>c.id===assetCountry))assetCountry=state.my_country_id||available[0].id;
+ if(state.is_owner){
+  const sel=el("select");sel.setAttribute("aria-label","Страна активов");
+  for(const c of available){const o=el("option",c.name);o.value=c.id;sel.append(o)}
+  sel.value=assetCountry;sel.onchange=()=>{assetCountry=Number(sel.value);render()};app.append(sel);
+ }
+ const rows=state.assets.filter(a=>a.country_id===assetCountry);
+ const active=rows.filter(a=>a.status==="operating");
+ const gross=active.reduce((n,a)=>n+Math.floor(a.income*a.condition/100),0);
+ const costs=active.reduce((n,a)=>n+a.expense,0);
+ const grid=el("div",undefined,"grid");
+ for(const [label,value] of [["В работе",active.length],["Доход активов",gross],["Расход активов",costs],["Сальдо активов",gross-costs]]){
+  const m=el("div",label,"metric");m.append(el("strong",amount(value)));grid.append(m);
+ }head.append(grid,el("small","Прогноз без случайных событий"));
+ if(state.is_owner&&state.season.id===state.active_season_id)app.append(button("Добавить актив",()=>assetForm(assetCountry),"primary"));
+ if(!rows.length)app.append(card("Активов пока нет"));
+ for(const a of rows){
+  const n=card(a.title);n.append(el("span",assetLabels[a.status]||a.status,"chip"));
+  if(a.description)n.append(el("p",a.description));
+  const g=el("div",undefined,"grid");
+  for(const [label,value] of [["Вложения",amount(a.investment)],["Доход",amount(a.income)],["Расход",amount(a.expense)],["Состояние",a.condition+"%"]]){
+   const m=el("div",label,"metric");m.append(el("strong",value));g.append(m);
+  }
+  const progress=el("progress");progress.max=100;progress.value=a.condition;progress.setAttribute("aria-label","Состояние актива");progress.style.width="100%";progress.style.accentColor="#922954";
+  n.append(g,progress);
+  if(a.status==="building")n.append(el("p","До запуска: "+a.remaining+" расчётных периодов"));
+  const last=(state.asset_periods||[]).find(p=>p.asset_id===a.id);
+  if(last)n.append(el("p",last.event),el("small","Последний период: доход "+amount(last.income)+", расход "+amount(last.expense)));
+  if(state.is_owner&&state.season.id===state.active_season_id&&a.status!=="retired")n.append(button("Настроить",()=>assetForm(assetCountry,a)));
+  app.append(n);
+ }
 }
 function countryCard(c){const n=card(countryLabel(c));if(c.leader)n.append(el("p",c.leader));n.append(el("span",c.frozen?"Действия приостановлены":c.occupied||(c.player_id!==null&&c.player_id!==undefined)?"Игрок назначен":"Свободна","chip"));const info=button("Информация о стране",()=>countryInformation(c),"country-info-open");info.setAttribute("aria-haspopup","dialog");n.append(info);if(c.budget!==undefined){n.append(el("div",amount(c.budget),"balance"),el("small",state.season.currency));const g=el("div",undefined,"grid");for(const [label,v] of [["Доход за период",c.income],["Расход за период",c.expense],["Долг",c.debt],...Object.entries(c.indicators||{})]){const x=el("div",label,"metric");x.append(el("strong",amount(v)));g.append(x)}n.append(g);if(c.notes)n.append(el("p",c.notes))}if(state.is_owner){n.append(el("p","Игрок: "+(c.player_id||"не назначен"),"muted"));const a=el("div",undefined,"actions");a.append(button("Настройки",()=>countryForm(c)),button("Бюджет",()=>budgetForm(c,"budget")),button("Перевод",()=>budgetForm(c,"transfer")),button("Расчёт периода",()=>budgetForm(c,"cycle")));n.append(a)}else if(!state.my_country_id&&["registration","active"].includes(state.season.status)&&freeCountry(c)&&!pendingRegistration()){n.append(button("Подать заявку на страну",()=>registrationForm(c)))}return n}
 document.getElementById("refresh").onclick=load;
