@@ -4,6 +4,7 @@ Does not import server/, stop services, change the database, or contact Render.
 The archive contains secrets: keep it private and never commit/upload it publicly.
 """
 import hashlib
+import argparse
 import json
 import os
 import re
@@ -70,7 +71,58 @@ def libpq_environment(parameters):
     return env
 
 
-def main():
+def backup_connection(url, parameters, local_postgres=False):
+    import psycopg
+    if not local_postgres:
+        return (psycopg.connect(url, connect_timeout=10, autocommit=True),
+                libpq_environment(parameters), [])
+    # Never redirect a remote database to an unrelated local cluster.
+    host = parameters.get("host", "")
+    if host not in ("", "localhost", "127.0.0.1", "::1", "/var/run/postgresql", "/run/postgresql", "/tmp"):
+        raise BackupError("Local-postgres mode requires a local source database")
+    fingerprint_sql = ("SELECT current_database(), "
+        "(SELECT oid FROM pg_database WHERE datname=current_database()), "
+        "pg_postmaster_start_time()")
+    with psycopg.connect(url, connect_timeout=10, autocommit=True) as source:
+        fingerprint = source.execute(fingerprint_sql).fetchone()
+        port = source.execute("SELECT inet_server_port()").fetchone()[0] or source.info.port
+        version = source.info.server_version
+    socket = next((p for p in ("/var/run/postgresql", "/run/postgresql", "/tmp")
+                   if Path(p, ".s.PGSQL." + str(port)).exists()), None)
+    if not socket:
+        raise BackupError("Source PostgreSQL Unix socket not found")
+    import pwd
+    try:
+        account = pwd.getpwnam("postgres")
+    except KeyError:
+        raise BackupError("System postgres account not found") from None
+    runuser = shutil.which("runuser")
+    if not runuser:
+        raise BackupError("runuser executable not found")
+    connection_args = {"host": socket, "port": str(port), "dbname": fingerprint[0],
+                       "user": "postgres", "sslmode": "disable", "passfile": "/dev/null"}
+    original_uid, original_gid = os.geteuid(), os.getegid()
+    connection = None
+    try:
+        # Peer-authenticate only the backup connection as the OS postgres user.
+        # Restore root immediately so private files remain readable only by root.
+        os.setegid(account.pw_gid)
+        os.seteuid(account.pw_uid)
+        connection = psycopg.connect(**connection_args, connect_timeout=10, autocommit=True)
+    finally:
+        os.seteuid(original_uid)
+        os.setegid(original_gid)
+    try:
+        if (connection.info.server_version != version or
+                connection.execute(fingerprint_sql).fetchone() != fingerprint):
+            raise BackupError("Local PostgreSQL does not match the running app's database")
+    except Exception:
+        connection.close()
+        raise
+    return connection, libpq_environment(connection_args), [runuser, "-u", "postgres", "--"]
+
+
+def main(local_postgres=False):
     if os.geteuid() != 0:
         raise BackupError("Run on root@qwertsyik, not the MJ Drive bot host")
     os.umask(0o077)
@@ -92,12 +144,12 @@ def main():
     if not url.startswith(("postgres://", "postgresql://")):
         raise BackupError("PostgreSQL DATABASE_URL missing")
     conn_parameters = conninfo_to_dict(url)
-    env = libpq_environment(conn_parameters)
     folder = Path("/root") / ("nyan-render-backup-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
                               + "-" + uuid.uuid4().hex[:6])
     folder.mkdir(mode=0o700)
     print("Preparing private backup:", folder, flush=True)
-    with psycopg.connect(url, connect_timeout=10, autocommit=True) as conn:
+    connection, env, dump_prefix = backup_connection(url, conn_parameters, local_postgres)
+    with connection as conn:
         conn.execute("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
         major = conn.info.server_version // 10000
         dump = find_client("pg_dump", major)
@@ -115,10 +167,11 @@ def main():
             counts[schema + "." + name] = conn.execute(sql.SQL("SELECT count(*) FROM {}.{}").format(
                 sql.Identifier(schema), sql.Identifier(name))).fetchone()[0]
         archive = folder / "database.dump"
-        with (folder / "pg_dump.stderr").open("wb") as log:
-            result = subprocess.run([dump, "--format=custom", "--no-owner", "--no-acl",
-                "--snapshot=" + snapshot, "--file=" + str(archive)], env=env,
-                stdout=subprocess.DEVNULL, stderr=log)
+        # Root opens the private archive. The postgres child writes only to the
+        # inherited descriptor and never needs access to the private directory.
+        with archive.open("wb") as output, (folder / "pg_dump.stderr").open("wb") as log:
+            result = subprocess.run(dump_prefix + [dump, "--format=custom", "--no-owner", "--no-acl",
+                "--snapshot=" + snapshot], env=env, cwd="/tmp", stdout=output, stderr=log)
         if result.returncode != 0 or not archive.is_file() or archive.stat().st_size == 0:
             raise BackupError("pg_dump failed; private diagnostic log saved in " + str(folder))
         result = subprocess.run([restore, "--list", str(archive)], capture_output=True)
@@ -143,6 +196,7 @@ def main():
                 "files": {name: {"bytes": (folder/name).stat().st_size,
                                   "sha256": digest(folder/name)} for name in payloads},
                 "live_server_unchanged": True,
+                "backup_role": "postgres via local peer authentication" if local_postgres else "application role",
                 "restore_test": "pending: must restore to an empty destination before cutover",
                 "scope": "Wallet VPS database, working directory and effective service settings; MJ Drive files require a separate backup"}
     private_json(folder / "manifest.json", manifest)
@@ -172,8 +226,12 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--local-postgres", action="store_true",
+                        help="Read the verified local database as system postgres; do not change app grants")
+    args = parser.parse_args()
     try:
-        main()
+        main(local_postgres=args.local_postgres)
     except BackupError as error:
         raise SystemExit("BACKUP STOPPED: " + str(error))
     except Exception as error:
