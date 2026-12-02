@@ -186,5 +186,7 @@ async def upload(request: Request, background_tasks: BackgroundTasks,
         raise
 
 
-if os.environ.get("NYAN_RUNTIME_MODE") == "wallet":
+if os.environ.get("NYAN_RUNTIME_MODE") == "world":
+    from deployment.world_runtime import app
+elif os.environ.get("NYAN_RUNTIME_MODE") == "wallet":
     from deployment.wallet_runtime import app
