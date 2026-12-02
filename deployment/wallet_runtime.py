@@ -95,6 +95,10 @@ ORIGINS = ("https://nyan-wallet-bridge.qwertsyik.workers.dev",
            "https://nyan-wallet-qwert.duckdns.org",
            "https://nyan-wallet-153-76-175-145.sslip.io")
 
+# The old VPS exposes a readiness response at '/'. On the combined Render
+# service the same path must open the wallet; '/api/health' remains available.
+app.router.routes[:] = [route for route in app.router.routes if getattr(route, "path", None) != "/"]
+
 
 @app.get("/")
 def home():
