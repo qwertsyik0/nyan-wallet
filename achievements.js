@@ -43,6 +43,7 @@ const HALLOWEEN_PROFILE_BADGES = Object.freeze({
 });
 const ARCHIVE_WATCHER_BADGE = "./assets/badges/nyan-archive-watcher-2026.webp";
 const EVENT_BADGE_IMAGES = Object.freeze({
+    last_day_2026: "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",
     nyan_game_unmasker: LIMITED_PROFILE_BADGES.nyan_game_unmasker.image,
     ...HALLOWEEN_PROFILE_BADGES,
     nyan_archive_watcher_2026: ARCHIVE_WATCHER_BADGE,
