@@ -61,5 +61,36 @@ class LocalBackup(unittest.TestCase):
                 backup.backup_connection("postgresql://remote/wallet", {"host":"remote"}, True)
 
 
+class FinalBackup(unittest.TestCase):
+    def test_default_does_not_stop_service(self):
+        with patch.object(backup.subprocess, "run") as run:
+            with backup.pause_source(False):
+                pass
+            run.assert_not_called()
+
+    def test_success_keeps_source_paused(self):
+        with patch.object(backup.subprocess, "run") as run, patch.object(
+                backup.subprocess, "check_output", return_value="inactive\n"):
+            with backup.pause_source(True):
+                pass
+            self.assertEqual(run.call_args_list, [call(["systemctl", "stop", "nyan-wallet"], check=True)])
+
+    def test_failure_restarts_source(self):
+        with patch.object(backup.subprocess, "run") as run, patch.object(
+                backup.subprocess, "check_output", return_value="inactive\n"):
+            with self.assertRaises(backup.BackupError):
+                with backup.pause_source(True):
+                    raise backup.BackupError("dump failed")
+            self.assertEqual(run.call_args_list[-1], call(["systemctl", "start", "nyan-wallet"], check=True))
+
+    def test_unclean_stop_restarts_and_does_not_dump(self):
+        with patch.object(backup.subprocess, "run") as run, patch.object(
+                backup.subprocess, "check_output", return_value="active\n"):
+            with self.assertRaises(backup.BackupError):
+                with backup.pause_source(True):
+                    self.fail("must not start the final dump")
+            self.assertEqual(run.call_args_list[-1], call(["systemctl", "start", "nyan-wallet"], check=True))
+
+
 if __name__ == "__main__":
     unittest.main()

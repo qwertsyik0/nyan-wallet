@@ -1,6 +1,7 @@
 """Read-only, private migration backup of the running wallet VPS.
 
-Does not import server/, stop services, change the database, or contact Render.
+Does not import server/, change the database, or contact Render.
+Services are paused only with explicit --pause-source for final cutover.
 The archive contains secrets: keep it private and never commit/upload it publicly.
 """
 import hashlib
@@ -12,6 +13,7 @@ import shutil
 import subprocess
 import tarfile
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -122,7 +124,32 @@ def backup_connection(url, parameters, local_postgres=False):
     return connection, libpq_environment(connection_args), [runuser, "-u", "postgres", "--"]
 
 
-def main(local_postgres=False):
+@contextmanager
+def pause_source(enabled):
+    if not enabled:
+        yield
+        return
+    stopped = False
+    try:
+        # Configuration was captured from the running process before entering.
+        stopped = True
+        subprocess.run(["systemctl", "stop", "nyan-wallet"], check=True)
+        state = subprocess.check_output(
+            ["systemctl", "show", "nyan-wallet", "-p", "ActiveState", "--value"],
+            text=True).strip()
+        if state != "inactive":
+            raise BackupError("Source did not stop cleanly")
+        print("SOURCE PAUSED. It remains stopped after a successful final backup.", flush=True)
+        yield
+    except BaseException:
+        # A failed backup must not strand the live service in maintenance.
+        if stopped:
+            subprocess.run(["systemctl", "start", "nyan-wallet"], check=True)
+            print("Source restarted because final backup did not finish.", flush=True)
+        raise
+
+
+def main(local_postgres=False, pause=False):
     if os.geteuid() != 0:
         raise BackupError("Run on root@qwertsyik, not the MJ Drive bot host")
     os.umask(0o077)
@@ -140,6 +167,13 @@ def main(local_postgres=False):
     runtime = dict(item.decode().split("=", 1) for item in
         Path("/proc", pid, "environ").read_bytes().split(b"\0") if b"=" in item)
     cfg = {**dotenv_values(root / ".env"), **runtime}
+    with pause_source(pause):
+        return build_backup(cfg, root, service, local_postgres, pause)
+
+
+def build_backup(cfg, root, service, local_postgres, pause):
+    from psycopg import sql
+    from psycopg.conninfo import conninfo_to_dict
     url = cfg.get("DATABASE_URL", "").replace("postgresql+psycopg://", "postgresql://", 1)
     if not url.startswith(("postgres://", "postgresql://")):
         raise BackupError("PostgreSQL DATABASE_URL missing")
@@ -195,7 +229,8 @@ def main(local_postgres=False):
                 "source_database_bytes": database_bytes, "table_counts": counts,
                 "files": {name: {"bytes": (folder/name).stat().st_size,
                                   "sha256": digest(folder/name)} for name in payloads},
-                "live_server_unchanged": True,
+                "live_server_unchanged": not pause,
+                "source_paused_for_cutover": pause,
                 "backup_role": "postgres via local peer authentication" if local_postgres else "application role",
                 "restore_test": "pending: must restore to an empty destination before cutover",
                 "scope": "Wallet VPS database, working directory and effective service settings; MJ Drive files require a separate backup"}
@@ -219,21 +254,26 @@ def main(local_postgres=False):
               "database_bytes": database_bytes, "tables": len(counts),
               "users": counts["public.users"], "countries": counts["public.nw_countries"],
               "requests": counts["public.nw_requests"], "source_server_running": service("MainPID") not in ("", "0"),
-              "archive_checks": "passed", "restore_test": "not yet run"}
+              "archive_checks": "passed", "restore_test": "not yet run",
+              "source_paused_for_cutover": pause}
     private_json(folder / "report.json", report)
     print(json.dumps(report, ensure_ascii=False, indent=2))
-    print("DONE. Share only this report; the archive/settings contain secrets.")
+    print("DONE. The archive/settings contain secrets; keep them private.")
+    if pause:
+        print("SOURCE REMAINS PAUSED. Rollback before cutover: systemctl start nyan-wallet")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--local-postgres", action="store_true",
                         help="Read the verified local database as system postgres; do not change app grants")
+    parser.add_argument("--pause-source", action="store_true",
+                        help="Stop source API for final cutover; restart automatically if backup fails")
     args = parser.parse_args()
     try:
-        main(local_postgres=args.local_postgres)
+        main(local_postgres=args.local_postgres, pause=args.pause_source)
     except BackupError as error:
         raise SystemExit("BACKUP STOPPED: " + str(error))
     except Exception as error:
         raise SystemExit("BACKUP STOPPED: " + type(error).__name__ +
-                         ". Source service/database were not modified.")
+                         ". Backup did not finish; check source service status.")
