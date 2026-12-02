@@ -70,7 +70,7 @@ def status(x_telegram_init_data: str = Header(default="")):
 @router.post("/answer")
 def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
     _, uid = identity(x_telegram_init_data)
-    owner = core.is_owner(uid)
+    owner = uid == BETA_OWNER
     with core.engine.begin() as conn:
         cfg = conn.execute(select(settings).with_for_update()).mappings().one()
         if not cfg["active"] or not cfg["ends_at"] or cfg["ends_at"] <= core.now_utc():
