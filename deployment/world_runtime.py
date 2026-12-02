@@ -189,9 +189,12 @@ async def shutdown():
         if task:task.cancel()
 ORIGINS=("https://nyan-wallet-qwert.duckdns.org","https://nyan-wallet-bridge.qwertsyik.workers.dev","https://nyan-wallet-api.onrender.com")
 @app.get("/")
+def home():
+    return static("nyan-world.html")
+
 @app.get("/{path:path}")
-def static(path:str="nyan-world.html"):
-    if path=="index.html":path="nyan-world.html"
+def static(path:str):
+    if path in ("","index.html"):path="nyan-world.html"
     rel=Path(path)
     if any(p.startswith(".") for p in rel.parts) or rel.is_absolute():raise HTTPException(404)
     if len(rel.parts)==1 and (path.startswith("nyan-world") or path in ("world-hub.js","world-hub.css","wallet-tools.css")) and rel.suffix in (".html",".js",".css"):
