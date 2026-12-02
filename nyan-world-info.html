@@ -1,5 +1,18 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>Об ивенте · NYAN WORLD</title><link rel="stylesheet" href="./nyan-world.css?v=1"><link rel="stylesheet" href="./nyan-world-info.css?v=20261125-1"><script src="https://telegram.org/js/telegram-web-app.js"></script></head>
+<html lang="ru"><head>
+<script>
+// Keep existing Telegram links working after the hosting migration.
+(() => {
+  const prefix = "/nyan-wallet/";
+  if (location.hostname !== "qwertsyik0.github.io" || !location.pathname.startsWith(prefix)) return;
+  const target = new URL("https://nyan-world-season1-20261202.onrender.com/");
+  target.pathname = "/" + (location.pathname.slice(prefix.length) || "index.html");
+  target.search = location.search;
+  target.hash = location.hash;
+  location.replace(target.href);
+})();
+</script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="color-scheme" content="light"><title>Об ивенте · NYAN WORLD</title><link rel="stylesheet" href="./nyan-world.css?v=1"><link rel="stylesheet" href="./nyan-world-info.css?v=20261125-1"><script src="https://telegram.org/js/telegram-web-app.js"></script></head>
 <body><main class="world world-info"><header><a id="world-info-back" href="./index.html">В кошелёк</a><span>NYAN WORLD</span><img class="world-info-globe" src="./assets/nyan-world/globe.webp" width="42" height="42" alt=""></header>
 <section class="world-info-hero"><img src="./assets/nyan-world/news-hero.webp" width="1200" height="515" alt="Первые события NYAN WORLD" style="display:block;width:100%;height:auto;border-radius:24px;margin-bottom:24px"><p><a id="world-info-news" href="./nyan-world-news.html">что уже происходит в игре</a></p><div class="eyebrow">ПОЛИТИЧЕСКИЙ ИВЕНТ NYAN</div><h1>возглавь страну.<br>измени историю.</h1><p class="intro">Один участник. Одно государство. Мир, в котором каждое решение имеет последствия.</p><a class="world-info-cta" id="world-info-join" href="./nyan-world.html">выбрать страну и участвовать</a><p class="muted" id="world-info-season">Свободные страны и состояние сезона доступны в кабинете.</p></section>
 <section class="card"><span class="world-info-label">ТВОЯ РОЛЬ</span><h2>государство под твоим управлением</h2><p>NYAN WORLD: игровая симуляция мировой политики. В её основе реальные государства, их география и политическое устройство. Ты берёшь роль руководителя одной страны, а после старта дальнейшая история развивается через решения участников.</p><p>За каждой страной закреплён только один игрок. Назначение подтверждает организатор.</p></section>
