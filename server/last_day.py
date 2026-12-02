@@ -1,22 +1,31 @@
-"""First chapter of the closed-by-default Last Day story event."""
+"""Public Last Day event, separate from archived beta data."""
 from datetime import timedelta
 import hmac
+import hashlib
+from pathlib import Path
 from typing import Literal
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import BigInteger, Boolean, Column, DateTime, Integer, MetaData, Table, func, select
 from sqlalchemy.dialects.postgresql import insert
 from . import backend_app as core
 from .user_bans import BlockedUser
+from .achievements import LimitedProfileBadge
+from .appeals import WalletSkin, UserWalletSkin
+from .advanced_features import WalletNotification
 
-BETA_IDS = frozenset({6289461565, 8482859806, 8587776155})
-BETA_OWNER = 6289461565
+OWNER = 6289461565
+REWARD = 500
+BONUS = 250
+BADGE_KEY = "last_day_2026"
+TITLE = "ничего не вечно"
+ART = Path(__file__).resolve().parents[1] / "assets" / "last-day"
 m = MetaData()
-settings = Table("last_day_beta2_settings", m, Column("id", Integer, primary_key=True),
+settings = Table("last_day_public_settings", m, Column("id", Integer, primary_key=True),
     Column("active", Boolean, nullable=False), Column("goal", Integer, nullable=False),
     Column("started_at", DateTime(timezone=True)), Column("ends_at", DateTime(timezone=True)))
-players = Table("last_day_beta2_players", m, Column("telegram_id", BigInteger, primary_key=True),
-    Column("step", Integer, nullable=False), Column("ordinal", Integer, nullable=False, unique=True), Column("updated_at", DateTime(timezone=True), nullable=False))
+players = Table("last_day_public_players", m, Column("telegram_id", BigInteger, primary_key=True),
+    Column("step", Integer, nullable=False), Column("ordinal", Integer, nullable=False, unique=True), Column("bonus_paid", Boolean, nullable=False, default=False), Column("updated_at", DateTime(timezone=True), nullable=False))
 router = APIRouter(prefix="/api/last-day")
 TASK_SETS = [
   [
@@ -180,13 +189,11 @@ class Answer(BaseModel):
 class Control(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["start","pause","resume","goal"]
-    goal: int = Field(default=3, ge=1, le=3)
+    goal: int = Field(default=30, ge=1, le=10000)
 
 def identity(raw):
     tg = core.verify_init_data(raw or "")
     uid = int(tg["id"])
-    if uid not in BETA_IDS:
-        raise HTTPException(403, "Закрытое тестирование")
     with core.SessionLocal() as session:
         if session.get(BlockedUser, uid) is not None:
             raise HTTPException(403, "Участие недоступно")
@@ -195,16 +202,16 @@ def identity(raw):
 def snapshot(conn, uid, owner):
     cfg = conn.execute(select(settings)).mappings().one()
     visible = bool(cfg["active"] and cfg["ends_at"] and cfg["ends_at"] > core.now_utc())
-    result = {"ok": True, "visible": visible, "owner": owner, "beta": True}
-    if not visible and not owner:
-        return result
+    result = {"ok": True, "visible": visible, "owner": owner, "beta": False}
     row = conn.execute(select(players).where(players.c.telegram_id == uid)).mappings().first()
+    if not visible and not owner and not (row and row["step"] == TOTAL):
+        return result
     step = int(row["step"]) if row else 0
     tasks = TASK_SETS[(row["ordinal"]-1)%len(TASK_SETS)] if row else None
     total = conn.scalar(select(func.count()).select_from(players).where(players.c.step == TOTAL))
     result.update(step=step, total=int(total), goal=cfg["goal"], ends_at=cfg["ends_at"],
         started_at=cfg["started_at"], active=cfg["active"], joined=bool(row), question_count=TOTAL,
-        completed=step == TOTAL, task={k:v for k,v in tasks[step].items() if k != "answer"} if tasks and step < TOTAL else None)
+        completed=step == TOTAL, reward=REWARD if step == TOTAL else 0, bonus=BONUS if row and row["bonus_paid"] else 0, task={k:v for k,v in tasks[step].items() if k != "answer"} if tasks and step < TOTAL else None)
     return result
 
 @router.post("/join")
@@ -216,20 +223,79 @@ def join(x_telegram_init_data: str = Header(default="")):
             raise HTTPException(409, "Архив пока закрыт")
         row = conn.execute(select(players).where(players.c.telegram_id == uid)).first()
         if row is None:
+            if conn.scalar(select(core.User.__table__.c.telegram_id).where(core.User.__table__.c.telegram_id==uid)) is None:
+                raise HTTPException(404, "Сначала открой Nyan Wallet")
             ordinal = int(conn.scalar(select(func.count()).select_from(players))) + 1
-            conn.execute(players.insert().values(telegram_id=uid, step=0, ordinal=ordinal, updated_at=core.now_utc()))
-        return snapshot(conn, uid, uid == BETA_OWNER)
+            conn.execute(players.insert().values(telegram_id=uid, step=0, ordinal=ordinal, bonus_paid=False, updated_at=core.now_utc()))
+        return snapshot(conn, uid, uid == OWNER)
 
 @router.get("/status")
 def status(x_telegram_init_data: str = Header(default="")):
     _, uid = identity(x_telegram_init_data)
     with core.engine.connect() as conn:
-        return snapshot(conn, uid, uid == BETA_OWNER)
+        return snapshot(conn, uid, uid == OWNER)
+
+def grant_coins(conn, uid, amount, kind, now):
+    user = core.User.__table__
+    result = conn.execute(user.update().where(user.c.telegram_id == uid).values(balance=user.c.balance+amount))
+    if result.rowcount != 1:
+        raise RuntimeError("Wallet user not found")
+    conn.execute(core.Transaction.__table__.insert().values(telegram_id=uid, amount=amount,
+        operation_type=kind, description=TITLE, created_at=now))
+
+def reward_skin(conn, now):
+    data = (ART/"last-day-background.webp").read_bytes()
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise RuntimeError("Invalid reward image")
+    from PIL import Image
+    from io import BytesIO
+    with Image.open(BytesIO(data)) as img:
+        width,height=img.size
+    digest=hashlib.sha256(data).hexdigest()
+    skins=WalletSkin.__table__
+    sid=conn.scalar(select(skins.c.id).where(skins.c.image_sha256==digest, skins.c.title==TITLE))
+    if sid is None:
+        sid=conn.execute(skins.insert().values(title=TITLE, description="Награда за сюжетное событие",
+            text_theme="light", image_mime="image/webp", image_data=data, image_sha256=digest,
+            image_width=width, image_height=height, is_template=False, is_active=True,
+            created_at=now).returning(skins.c.id)).scalar_one()
+    return sid
+
+def notice(conn,uid,body,now):
+    conn.execute(WalletNotification.__table__.insert().values(telegram_id=uid,kind="last_day_reward",
+        title=TITLE,body=body,is_read=False,created_at=now))
+
+def grant_finish(conn,uid,now):
+    grant_coins(conn,uid,REWARD,"last_day_reward",now)
+    badge=LimitedProfileBadge.__table__
+    edition=int(conn.scalar(select(func.coalesce(func.max(badge.c.edition),0)).where(badge.c.badge_key==BADGE_KEY)))+1
+    conn.execute(badge.insert().values(telegram_id=uid,badge_key=BADGE_KEY,title=TITLE,edition=edition,acquired_at=now))
+    skin_id=reward_skin(conn,now)
+    own=UserWalletSkin.__table__
+    conn.execute(insert(own).values(telegram_id=uid,skin_id=skin_id,is_active=False,acquired_at=now)
+        .on_conflict_do_nothing(index_elements=["telegram_id","skin_id"]))
+    notice(conn,uid,"+500 лапкоинов, лимитированное достижение и фон профиля. Награды уже в коллекции.",now)
+
+def grant_bonus_if_ready(conn,goal,now):
+    total=conn.scalar(select(func.count()).select_from(players).where(players.c.step==TOTAL))
+    if total < goal:
+        return
+    pending=conn.execute(select(players.c.telegram_id).where(players.c.step==TOTAL,players.c.bonus_paid==False)
+        .order_by(players.c.telegram_id)).scalars().all()
+    for uid in pending:
+        grant_coins(conn,uid,BONUS,"last_day_bonus",now)
+        conn.execute(players.update().where(players.c.telegram_id==uid).values(bonus_paid=True))
+        notice(conn,uid,"Общая цель достигнута! +250 лапкоинов.",now)
+
+@router.get("/badge")
+def badge_image():
+    return Response((ART/"last-day-badge.webp").read_bytes(),media_type="image/webp",
+        headers={"Cache-Control":"public, max-age=86400"})
 
 @router.post("/answer")
 def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
     _, uid = identity(x_telegram_init_data)
-    owner = uid == BETA_OWNER
+    owner = uid == OWNER
     with core.engine.begin() as conn:
         cfg = conn.execute(select(settings).with_for_update()).mappings().one()
         if not cfg["active"] or not cfg["ends_at"] or cfg["ends_at"] <= core.now_utc():
@@ -245,21 +311,29 @@ def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
             raise HTTPException(409, "Сначала пройди предыдущий фрагмент")
         if not hmac.compare_digest(payload.answer.strip().casefold().encode(), tasks[step]["answer"].encode()):
             raise HTTPException(400, "Код не подходит. Прочитай запись ещё раз.")
-        conn.execute(players.update().where(players.c.telegram_id == uid).values(step=step+1, updated_at=core.now_utc()))
+        now=core.now_utc()
+        conn.execute(players.update().where(players.c.telegram_id == uid).values(step=step+1, updated_at=now))
+        if step+1 == TOTAL:
+            grant_finish(conn,uid,now)
+            grant_bonus_if_ready(conn,cfg["goal"],now)
         return snapshot(conn, uid, owner)
 
 @router.post("/control")
 def control(payload: Control, x_telegram_init_data: str = Header(default="")):
     tg, uid = identity(x_telegram_init_data)
-    if uid != BETA_OWNER:
-        raise HTTPException(403, "Только владелец бета-теста")
+    if uid != OWNER:
+        raise HTTPException(403, "Только владелец события")
     with core.engine.begin() as conn:
         cfg = conn.execute(select(settings).with_for_update()).mappings().one()
         values = {}
         if payload.action == "start":
             if cfg["started_at"]:
                 raise HTTPException(409, "Событие уже запускалось")
+            for name in ("last-day-badge.webp","last-day-background.webp"):
+                if not (ART/name).is_file():
+                    raise HTTPException(503,"Изображения наград не установлены")
             now = core.now_utc()
+            reward_skin(conn,now)
             values = dict(active=True, started_at=now, ends_at=now+timedelta(hours=12), goal=payload.goal)
         elif payload.action == "pause":
             values = dict(active=False)
@@ -268,6 +342,8 @@ def control(payload: Control, x_telegram_init_data: str = Header(default="")):
                 raise HTTPException(409, "Срок события истёк или оно ещё не началось")
             values = dict(active=True)
         else:
+            if cfg["started_at"]:
+                raise HTTPException(409,"Цель фиксируется при запуске")
             values = dict(goal=payload.goal)
         conn.execute(settings.update().where(settings.c.id == 1).values(**values))
         return snapshot(conn, uid, True)
@@ -275,6 +351,6 @@ def control(payload: Control, x_telegram_init_data: str = Header(default="")):
 def register_last_day(app):
     m.create_all(core.engine)
     with core.engine.begin() as conn:
-        conn.execute(insert(settings).values(id=1, active=False, goal=3)
+        conn.execute(insert(settings).values(id=1, active=False, goal=30)
             .on_conflict_do_nothing(index_elements=["id"]))
     app.include_router(router)
