@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Read-only, World-only export from the existing Wallet VPS to staging."""
 import getpass
+import os
+import sys
 import json
 import subprocess
 from pathlib import Path
@@ -29,13 +31,15 @@ def main():
     cfg={**dotenv_values(ROOT/".env"),**runtime}
     url=cfg["DATABASE_URL"].replace("postgresql+psycopg://","postgresql://").replace("postgres://","postgresql://",1)
     if (urlsplit(url).hostname or "").startswith("dpg-"):raise RuntimeError("Source must not be the Render database")
-    with urlopen(TARGET+"/api/health",timeout=120) as res: health=json.load(res)
-    if not health.get("ok") or health.get("service")!="NYAN WORLD" or health.get("active") or health.get("wallet_loaded") is not False:
-        raise RuntimeError("Render must be a standalone inactive World service")
-    print("Render ready; new bot validated:",health.get("bot_ready",False))
-    if not health.get("bot_ready"):raise RuntimeError("New bot token has not been validated; no import")
-    key=getpass.getpass("NYAN_WORLD_IMPORT_KEY from Render (hidden): ").strip()
-    if len(key)<32:raise RuntimeError("Import key missing")
+    offline="--offline" in sys.argv
+    if not offline:
+        with urlopen(TARGET+"/api/health",timeout=120) as res: health=json.load(res)
+        if not health.get("ok") or health.get("service")!="NYAN WORLD" or health.get("active") or health.get("wallet_loaded") is not False:
+            raise RuntimeError("Render must be a standalone inactive World service")
+        print("Render ready; new bot validated:",health.get("bot_ready",False))
+        if not health.get("bot_ready"):raise RuntimeError("New bot token has not been validated; no import")
+        key=getpass.getpass("NYAN_WORLD_IMPORT_KEY from Render (hidden): ").strip()
+        if len(key)<32:raise RuntimeError("Import key missing")
     payload={}
     with psycopg.connect(url,connect_timeout=15) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -61,6 +65,14 @@ def main():
         raise RuntimeError("Source World data incomplete")
     raw=json.dumps(payload,ensure_ascii=False,separators=(",",":")).encode()
     if len(raw)>25*1024*1024:raise RuntimeError("World export exceeds limit")
+    if offline:
+        os.umask(0o077)
+        dest=Path("/root/nyan-world-export.json")
+        fd=os.open(dest,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,"wb") as out:out.write(raw)
+        print("World export saved:",dest)
+        print("Use SFTP to transfer the file securely. Delete after verified import.")
+        return
     req=Request(TARGET+"/internal/world/import",data=raw,headers={"X-World-Import-Key":key,"Content-Type":"application/json"})
     try:
         with urlopen(req,timeout=180) as res: result=json.load(res)
