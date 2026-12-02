@@ -90,6 +90,8 @@ def migration_status(request: Request):
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINS = ("https://nyan-wallet-bridge.qwertsyik.workers.dev",
+           "https://nyan-wallet-api.onrender.com",
+           "https://nyan-wallet.tail327bb6.ts.net",
            "https://nyan-wallet-qwert.duckdns.org",
            "https://nyan-wallet-153-76-175-145.sslip.io")
 
@@ -118,9 +120,15 @@ def public_asset(asset_path: str):
             return Response(body, media_type="text/html" if suffix==".html" else "application/javascript",
                             headers={"Cache-Control":"no-store"})
         return FileResponse(target)
-    if relative.parts and relative.parts[0] == "assets" and suffix in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".woff", ".woff2", ".mp4"):
+    if relative.parts and relative.parts[0] == "assets" and suffix in (".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".html", ".css", ".js"):
         target = (ROOT / relative).resolve()
         if (ROOT / "assets").resolve() not in target.parents or not target.is_file():
             raise HTTPException(404)
+        if suffix in (".html", ".js"):
+            body = target.read_text(encoding="utf-8")
+            for origin in ORIGINS:
+                body = body.replace(origin, "")
+            return Response(body, media_type="text/html" if suffix==".html" else "application/javascript",
+                            headers={"Cache-Control":"no-store"})
         return FileResponse(target)
     raise HTTPException(404)
