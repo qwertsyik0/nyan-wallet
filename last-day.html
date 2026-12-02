@@ -12,7 +12,7 @@
 <div id="play" hidden>
 <div class="meta"><span id="counter"></span><span id="shared"></span></div><div class="progress"><span id="fill"></span></div>
 <div id="task"><div class="speaker" id="speaker"></div><p class="clue" id="clue"></p><p class="question" id="question"></p><form id="answerForm"><input id="answer" placeholder="твой ответ" maxlength="80" autocomplete="off" required><button id="submit">продолжить</button></form></div>
-<div id="complete" class="center" hidden><p>Все записи восстановлены. Спасибо, что помог нам сохранить эту историю.</p><img src="https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge" alt="достижение" style="width:104px;max-width:100%;margin:12px auto"><p id="rewardText"></p></div><div class="message" id="msg" role="status"></div>
+<div id="complete" class="center" hidden><p>Все записи восстановлены. Спасибо, что помог нам сохранить эту историю.</p><img src="https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge" alt="достижение" style="display:block;width:104px;height:104px;max-width:100%;margin:12px auto;object-fit:cover;object-position:center;border-radius:50%;clip-path:circle(50%)"><p id="rewardText"></p></div><div class="message" id="msg" role="status"></div>
 </div>
 <details id="owner" hidden><summary>управление событием</summary><p id="ownerStatus"></p><label>цель участников <input id="goal" type="number" min="1" max="10000" value="30"></label><div class="controls"><button id="start">запустить на 12 часов</button><button id="pause">скрыть</button><button id="resume">возобновить</button><button id="setGoal">сохранить цель</button></div><div class="message" id="adminMsg" role="status"></div></details>
 </div></main><script>
