@@ -9,15 +9,17 @@ from sqlalchemy.dialects.postgresql import insert
 from . import backend_app as core
 from .user_bans import BlockedUser
 
+BETA_IDS = frozenset({6289461565, 8482859806, 8587776155})
+BETA_OWNER = 6289461565
 m = MetaData()
-settings = Table("last_day_settings", m, Column("id", Integer, primary_key=True),
+settings = Table("last_day_beta_settings", m, Column("id", Integer, primary_key=True),
     Column("active", Boolean, nullable=False), Column("goal", Integer, nullable=False),
     Column("started_at", DateTime(timezone=True)), Column("ends_at", DateTime(timezone=True)))
-players = Table("last_day_players", m, Column("telegram_id", BigInteger, primary_key=True),
+players = Table("last_day_beta_players", m, Column("telegram_id", BigInteger, primary_key=True),
     Column("step", Integer, nullable=False), Column("updated_at", DateTime(timezone=True), nullable=False))
 router = APIRouter(prefix="/api/last-day")
 TASKS = (
-    {"title": "Фрагмент 01 · Последняя запись", "clue": "Всё, что осталось от письма, — первое слово каждой строки:\nПисьма были сохранены.\nАрхив не отвечает.\nМолчание стало привычным.\nЯ всё ещё здесь.\nТихо закрывается дверь.\nЬ — последняя буква.",
+    {"title": "Фрагмент 01 · Последняя запись", "clue": "Всё, что осталось от письма, — первые буквы строк:\nПисьма были сохранены.\nАрхив не отвечает.\nМолчание стало привычным.\nЯ всё ещё здесь.\nТихо закрывается дверь.\nЬ — последняя буква.",
      "question": "Собери слово из первых букв.", "answer": "память"},
     {"title": "Фрагмент 02 · Порядок событий", "clue": "Журнал событий перемешан:\n03 — первый отзыв\n01 — открытие магазина\n04 — тысячи покупок\n02 — первый заказ",
      "question": "Что произошло сразу после открытия? Введи номер записи из двух цифр.", "answer": "02"},
@@ -33,11 +35,13 @@ class Answer(BaseModel):
 class Control(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["start","pause","resume","goal"]
-    goal: int = Field(default=30, ge=1, le=10000)
+    goal: int = Field(default=3, ge=1, le=3)
 
 def identity(raw):
     tg = core.verify_init_data(raw or "")
     uid = int(tg["id"])
+    if uid not in BETA_IDS:
+        raise HTTPException(403, "Закрытое тестирование")
     with core.SessionLocal() as session:
         if session.get(BlockedUser, uid) is not None:
             raise HTTPException(403, "Участие недоступно")
@@ -46,7 +50,7 @@ def identity(raw):
 def snapshot(conn, uid, owner):
     cfg = conn.execute(select(settings)).mappings().one()
     visible = bool(cfg["active"] and cfg["ends_at"] and cfg["ends_at"] > core.now_utc())
-    result = {"ok": True, "visible": visible, "owner": owner}
+    result = {"ok": True, "visible": visible, "owner": owner, "beta": True}
     if not visible and not owner:
         return result
     row = conn.execute(select(players).where(players.c.telegram_id == uid)).mappings().first()
@@ -61,7 +65,7 @@ def snapshot(conn, uid, owner):
 def status(x_telegram_init_data: str = Header(default="")):
     _, uid = identity(x_telegram_init_data)
     with core.engine.connect() as conn:
-        return snapshot(conn, uid, core.is_owner(uid))
+        return snapshot(conn, uid, uid == BETA_OWNER)
 
 @router.post("/answer")
 def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
@@ -71,9 +75,6 @@ def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
         cfg = conn.execute(select(settings).with_for_update()).mappings().one()
         if not cfg["active"] or not cfg["ends_at"] or cfg["ends_at"] <= core.now_utc():
             raise HTTPException(409, "Глава пока недоступна")
-        # Owner may preview tasks but does not inflate public progress.
-        if owner:
-            raise HTTPException(403, "Владелец управляет событием, прохождение не учитывается")
         conn.execute(insert(players).values(telegram_id=uid, step=0, updated_at=core.now_utc())
             .on_conflict_do_nothing(index_elements=["telegram_id"]))
         row = conn.execute(select(players).where(players.c.telegram_id == uid).with_for_update()).mappings().one()
@@ -90,7 +91,8 @@ def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
 @router.post("/control")
 def control(payload: Control, x_telegram_init_data: str = Header(default="")):
     tg, uid = identity(x_telegram_init_data)
-    core.require_owner(tg)
+    if uid != BETA_OWNER:
+        raise HTTPException(403, "Только владелец бета-теста")
     with core.engine.begin() as conn:
         cfg = conn.execute(select(settings).with_for_update()).mappings().one()
         values = {}
@@ -113,6 +115,6 @@ def control(payload: Control, x_telegram_init_data: str = Header(default="")):
 def register_last_day(app):
     m.create_all(core.engine)
     with core.engine.begin() as conn:
-        conn.execute(insert(settings).values(id=1, active=False, goal=30)
+        conn.execute(insert(settings).values(id=1, active=False, goal=3)
             .on_conflict_do_nothing(index_elements=["id"]))
     app.include_router(router)
