@@ -21,12 +21,13 @@ async function api(path,body){
   if(!r.ok)throw Error(typeof d?.detail==="string"?d.detail:"Ошибка сервера ("+r.status+"). Нажми «Обновить».");
   return d;
  })();
- const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error("Ответ не получен за 20 секунд. Нажми «Обновить» или проверь соединение."));controller.abort()},20000)});
+ const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error("Сервер не ответил за 90 секунд. Нажми «Обновить» или проверь соединение."));controller.abort()},90000)});
  try{return await Promise.race([operation,deadline])}finally{clearTimeout(timer)}
 }
 let loadGeneration=0;
 async function load(){
  const generation=++loadGeneration;
+ const waking=setTimeout(()=>{if(generation===loadGeneration)status.textContent="Сервер просыпается после перерыва. Ещё немного…"},8000);
  try{
   status.className="";status.textContent="Загружаем…";
   const next=await api("/state"+(selectedSeason?"?season_id="+selectedSeason:""));
@@ -36,7 +37,7 @@ async function load(){
  }catch(e){
   if(generation!==loadGeneration)return;
   status.className="error";status.textContent=e.message||"Не удалось загрузить кабинет. Нажми «Обновить».";
- }
+ }finally{clearTimeout(waking)}
 }
 async function act(kind,data,key=operationId()){return api("/actions",{kind,data,operation_id:key})}
 function operationId(){if(typeof window.crypto?.randomUUID==="function")return window.crypto.randomUUID();const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;const h=[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20)}

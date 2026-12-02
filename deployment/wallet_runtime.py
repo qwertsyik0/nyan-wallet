@@ -32,8 +32,8 @@ from server import backend_app as core
 if STAGING:
     # This applies to every pooled connection used by the preview, not just HTTP
     # middleware. Accidental writes from a GET handler are rejected by Postgres.
-    @event.listens_for(core.engine, "connect")
-    def make_read_only(connection, record):
+    @event.listens_for(core.engine, "checkout")
+    def make_read_only(connection, record, proxy):
         before = connection.autocommit
         connection.autocommit = True
         try:
