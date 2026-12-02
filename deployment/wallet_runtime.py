@@ -3,6 +3,9 @@ import hmac
 import importlib
 import json
 import os
+import importlib.util
+import subprocess
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,6 +13,7 @@ import psycopg
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy import event
+from starlette.background import BackgroundTask
 
 STAGING = os.environ.get("NYAN_MIGRATION_STAGING") == "1"
 if STAGING:
@@ -74,6 +78,34 @@ class PreviewGuard:
 
 
 app.add_middleware(PreviewGuard)
+
+
+@app.get("/internal/migration/export")
+def export_migration_copy(request: Request):
+    expected = os.environ.get("NYAN_MIGRATION_KEY", "")
+    if not STAGING or len(expected) < 32 or not hmac.compare_digest(request.headers.get("X-Nyan-Migration-Key", ""), expected):
+        raise HTTPException(403, "Forbidden")
+    from psycopg.conninfo import conninfo_to_dict
+    params = conninfo_to_dict(url)
+    mapping = {"host":"PGHOST", "port":"PGPORT", "dbname":"PGDATABASE", "user":"PGUSER", "password":"PGPASSWORD", "sslmode":"PGSSLMODE"}
+    if set(params)-set(mapping):
+        raise HTTPException(503, "Unexpected database connection options")
+    env = {k:v for k,v in os.environ.items() if not k.startswith("PG")}
+    env.update({mapping[k]:str(v) for k,v in params.items()})
+    package = importlib.util.find_spec("pgserver")
+    binary = Path(package.origin).parent / "pginstall/bin/pg_dump"
+    binary.chmod(0o700)
+    descriptor, filename = tempfile.mkstemp(prefix="nyan-recovery-", suffix=".dump")
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            result = subprocess.run([str(binary), "--format=custom", "--no-owner", "--no-acl", "--dbname", params["dbname"]],
+                                    env=env, stdout=stream, stderr=subprocess.PIPE, timeout=300)
+        if result.returncode:
+            raise HTTPException(503, "Recovery snapshot failed")
+        return FileResponse(filename, filename="render-recovery.dump", background=BackgroundTask(Path(filename).unlink, missing_ok=True))
+    except BaseException:
+        Path(filename).unlink(missing_ok=True)
+        raise
 
 
 @app.get("/internal/migration/status")
