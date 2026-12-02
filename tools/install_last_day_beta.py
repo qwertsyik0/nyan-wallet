@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Install closed beta on the old Wallet only; rollback on failed health."""
+"""Install public Last Day event on the old Wallet only; rollback on failed health."""
 import ast
+import hashlib
+import zipfile
 import json
 import os
 from pathlib import Path
@@ -13,10 +15,11 @@ from urllib.error import HTTPError
 
 ROOT=Path("/opt/nyan-wallet")
 BASE="https://raw.githubusercontent.com/qwertsyik0/nyan-wallet/"
-REV="15e350fec41b1e5d3568f8c0ae7bc55462669df3"
+REV="f5cf46604b6795bc0b57c19700f65a491b051317"
 SERVICE="nyan-wallet"
 API="http://127.0.0.1:8000"
 FILES=["server/last_day.py","last-day.html","last-day-entry.js"]
+ART_HASHES={"last-day-badge.webp":"432d62965b800cacf289fd71d29e601ccf79db9afd301e7352f9c325d758cf3c","last-day-background.webp":"afd1efcd70fc7717836c1c184a880ae779474875c43548b1d2e23d4c6d78958f"}
 HOOK="\n\n# LAST_DAY_V1\nfrom .last_day import register_last_day, m as last_day_metadata\nif os.getenv('NYAN_RESTORE_SCHEMA_ONLY') == '1':\n    last_day_metadata.create_all(backend_app.engine)\nelse:\n    register_last_day(backend_app.app)\n"
 
 def run(*args):
@@ -44,12 +47,15 @@ def verify():
             with urlopen(API+"/api/health",timeout=4) as r:
                 if r.status!=200:raise RuntimeError("health")
             with urlopen(API+"/openapi.json",timeout=4) as r:paths=json.load(r)["paths"]
-            if not {"/api/last-day/status","/api/last-day/answer","/api/last-day/join","/api/last-day/control","/api/prize-gifts/state"}<=paths.keys():raise RuntimeError("routes")
+            if not {"/api/last-day/status","/api/last-day/answer","/api/last-day/join","/api/last-day/control","/api/last-day/badge","/api/prize-gifts/state"}<=paths.keys():raise RuntimeError("routes")
             if any(p.startswith(("/api/world/","/api/world-intro")) for p in paths):raise RuntimeError("old World is active")
             try:
                 urlopen(API+"/api/last-day/status",timeout=4)
             except HTTPError as e:
-                if e.code==401:return
+                if e.code==401:
+                    with urlopen(API+"/api/last-day/badge",timeout=4) as badge:
+                        if hashlib.sha256(badge.read()).hexdigest()!=ART_HASHES["last-day-badge.webp"]:raise RuntimeError("Badge endpoint mismatch")
+                    return
                 raise
             raise RuntimeError("anonymous access was accepted")
         except Exception:
@@ -61,11 +67,35 @@ def main():
     if run("systemctl","is-active",SERVICE)!="active":raise RuntimeError("Wallet inactive")
     os.umask(0o077)
     new={}
+    art_dir=ROOT/"assets/last-day"
+    with zipfile.ZipFile("/root/last-day-rewards.zip") as archive:
+        for name,digest in ART_HASHES.items():
+            info=archive.getinfo(name)
+            if info.file_size>2000000:raise RuntimeError("Artwork too large")
+            data=archive.read(name)
+            if hashlib.sha256(data).hexdigest()!=digest:raise RuntimeError("Invalid artwork "+name)
+            new[art_dir/name]=data
+    art_dir.mkdir(parents=True,exist_ok=True)
     for name in FILES:
         with urlopen(BASE+REV+"/"+name,timeout=30) as r:data=r.read(150001)
         if len(data)>150000:raise RuntimeError("Unexpected file size")
         new[ROOT/name]=data
     ast.parse(new[ROOT/"server/last_day.py"])
+    ach=ROOT/"server/achievements.py"
+    ach_src=ach.read_text()
+    if '"last_day_2026":' not in ach_src:
+        anchor='"nyan_game_unmasker": "./assets/badges/nyan-game-unmasker.webp",'
+        if ach_src.count(anchor)!=1:raise RuntimeError("Unknown achievements layout")
+        ach_src=ach_src.replace(anchor,'"last_day_2026": "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",\n                '+anchor,1)
+    ast.parse(ach_src)
+    new[ach]=ach_src.encode()
+    js=ROOT/"achievements.js"
+    js_src=js.read_text()
+    if "last_day_2026:" not in js_src:
+        anchor="const EVENT_BADGE_IMAGES = Object.freeze({"
+        if js_src.count(anchor)!=1:raise RuntimeError("Unknown badge frontend")
+        js_src=js_src.replace(anchor,anchor+'\n    last_day_2026: "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",',1)
+    new[js]=js_src.encode()
     init=ROOT/"server/__init__.py"
     source=init.read_text()
     if "register_last_day(backend_app.app)" not in source:source=source.rstrip()+HOOK
@@ -76,8 +106,9 @@ def main():
     html=index.read_text()
     if "last-day-entry.js" not in html:
         if "</body>" not in html:raise RuntimeError("Unexpected index")
-        html=html.replace("</body>",'<script src="./last-day-entry.js?v=20261202-beta2"></script>\n</body>',1)
-    html=re.sub(r"last-day-entry\.js\?v=[^\x22]+","last-day-entry.js?v=20261202-beta2",html)
+        html=html.replace("</body>",'<script src="./last-day-entry.js?v=20261202-public1"></script>\n</body>',1)
+    html=re.sub(r"last-day-entry\.js\?v=[^\x22]+","last-day-entry.js?v=20261202-public1",html)
+    html=re.sub(r"achievements\.js\?v=[^\x22]+","achievements.js?v=20261202-lastday1",html)
     new[index]=html.encode()
     old={p:p.read_bytes() if p.exists() else None for p in new}
     backup=Path("/root/nyan_wallet_backups")/("last-day-beta-"+time.strftime("%Y%m%d-%H%M%S")+"-"+str(os.getpid()))
@@ -96,9 +127,9 @@ def main():
         run("systemctl","restart",SERVICE)
         print("ROLLBACK",backup)
         raise
-    print("LAST_DAY_BETA_V2_INSTALLED")
+    print("LAST_DAY_PUBLIC_INSTALLED")
     print("Wallet health OK; anonymous access denied; old World remains retired")
-    print("Beta remains closed until owner presses Start")
+    print("Public event remains closed until owner presses Start")
     print("Backup:",backup)
     print("No balances changed; no broadcast sent")
 

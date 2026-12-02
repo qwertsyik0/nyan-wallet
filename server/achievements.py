@@ -317,6 +317,7 @@ def _owned_event_badges(session: Session, telegram_id: int) -> tuple[list[dict],
             "edition": row.edition,
             "icon": "medal",
             "image": {
+                "last_day_2026": "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",
                 "nyan_game_unmasker": "./assets/badges/nyan-game-unmasker.webp",
                 "takeover_2026_resident": "./assets/nyan-takeover/badge-resident.png",
                 "takeover_2026_founding": "./assets/nyan-takeover/badge-founding-resident.png",
