@@ -1,0 +1,35 @@
+name: Last Day closed beta checks
+on:
+  push:
+    paths: ['server/last_day.py', 'last-day*', 'tools/*last_day*', '.github/workflows/last-day-beta.yml']
+  pull_request:
+    paths: ['server/last_day.py', 'last-day*', 'tools/*last_day*', '.github/workflows/last-day-beta.yml']
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: beta
+          POSTGRES_PASSWORD: beta_test_password
+          POSTGRES_DB: beta_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'SQLAlchemy==2.0.43' 'fastapi==0.115.12' 'httpx==0.28.1' 'psycopg[binary]==3.2.9'
+      - run: python -m py_compile server/last_day.py tools/install_last_day_beta.py
+      - run: node --check last-day-entry.js
+      - run: python tools/test_last_day_beta.py
+        env:
+          BETA_TEST_DB: postgresql+psycopg://beta:beta_test_password@localhost:5432/beta_test

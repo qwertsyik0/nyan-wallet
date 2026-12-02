@@ -181,3 +181,10 @@ if os.getenv("NYAN_RESTORE_SCHEMA_ONLY") == "1":
     world_intro_metadata.create_all(backend_app.engine)
 else:
     pass  # NYAN WORLD moved to its independent service
+
+# LAST_DAY_V1
+from .last_day import register_last_day, m as last_day_metadata
+if os.getenv('NYAN_RESTORE_SCHEMA_ONLY') == '1':
+    last_day_metadata.create_all(backend_app.engine)
+else:
+    register_last_day(backend_app.app)
