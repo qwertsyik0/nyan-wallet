@@ -1,19 +1,6 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<script>
-// Keep existing Telegram links working after the hosting migration.
-(() => {
-  const prefix = "/nyan-wallet/";
-  if (location.hostname !== "qwertsyik0.github.io" || !location.pathname.startsWith(prefix)) return;
-  const target = new URL("https://nyan-world-season1-20261202.onrender.com/");
-  target.pathname = "/" + (location.pathname.slice(prefix.length) || "index.html");
-  target.search = location.search;
-  target.hash = location.hash;
-  location.replace(target.href);
-})();
-</script>
-
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fff8fb">
