@@ -2,7 +2,7 @@
 """Install public Last Day event on the old Wallet only; rollback on failed health."""
 import ast
 import hashlib
-import zipfile
+import base64
 import json
 import os
 from pathlib import Path
@@ -15,11 +15,11 @@ from urllib.error import HTTPError
 
 ROOT=Path("/opt/nyan-wallet")
 BASE="https://raw.githubusercontent.com/qwertsyik0/nyan-wallet/"
-REV="f5cf46604b6795bc0b57c19700f65a491b051317"
+REV="9438b7142d6e8a7fdcfbc83aa50adcf677535635"
 SERVICE="nyan-wallet"
 API="http://127.0.0.1:8000"
 FILES=["server/last_day.py","last-day.html","last-day-entry.js"]
-ART_HASHES={"last-day-badge.webp":"432d62965b800cacf289fd71d29e601ccf79db9afd301e7352f9c325d758cf3c","last-day-background.webp":"afd1efcd70fc7717836c1c184a880ae779474875c43548b1d2e23d4c6d78958f"}
+ART_HASHES={"last-day-badge.webp":"5f03187395e52c10ff6b1bd4a432358f8d8ca17cb79c6f48f67e66f22a23922f","last-day-background.webp":"8df55fbdd4d1b4e2094fa36e4258e3dde56cfe5fc535eb0d2478b843648cd976"}
 HOOK="\n\n# LAST_DAY_V1\nfrom .last_day import register_last_day, m as last_day_metadata\nif os.getenv('NYAN_RESTORE_SCHEMA_ONLY') == '1':\n    last_day_metadata.create_all(backend_app.engine)\nelse:\n    register_last_day(backend_app.app)\n"
 
 def run(*args):
@@ -68,14 +68,15 @@ def main():
     os.umask(0o077)
     new={}
     art_dir=ROOT/"assets/last-day"
-    with zipfile.ZipFile("/root/last-day-rewards.zip") as archive:
-        for name,digest in ART_HASHES.items():
-            info=archive.getinfo(name)
-            if info.file_size>2000000:raise RuntimeError("Artwork too large")
-            data=archive.read(name)
-            if hashlib.sha256(data).hexdigest()!=digest:raise RuntimeError("Invalid artwork "+name)
-            new[art_dir/name]=data
+    for name,digest in ART_HASHES.items():
+        with urlopen(BASE+REV+"/assets/last-day/"+name+".b64",timeout=30) as r:
+            encoded=r.read(15001)
+        if len(encoded)>15000:raise RuntimeError("Artwork too large")
+        data=base64.b64decode(encoded.strip(),validate=True)
+        if hashlib.sha256(data).hexdigest()!=digest:raise RuntimeError("Invalid artwork "+name)
+        new[art_dir/name]=data
     art_dir.mkdir(parents=True,exist_ok=True)
+    art_dir.chmod(0o755)
     for name in FILES:
         with urlopen(BASE+REV+"/"+name,timeout=30) as r:data=r.read(150001)
         if len(data)>150000:raise RuntimeError("Unexpected file size")
@@ -127,6 +128,7 @@ def main():
         run("systemctl","restart",SERVICE)
         print("ROLLBACK",backup)
         raise
+    print("ARTWORK_DOWNLOADED_AND_VERIFIED")
     print("LAST_DAY_PUBLIC_INSTALLED")
     print("Wallet health OK; anonymous access denied; old World remains retired")
     print("Public event remains closed until owner presses Start")
