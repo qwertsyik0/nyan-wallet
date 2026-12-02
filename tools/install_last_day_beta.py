@@ -90,13 +90,18 @@ def main():
         ach_src=ach_src.replace(anchor,'"last_day_2026": "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",\n                '+anchor,1)
     ast.parse(ach_src)
     new[ach]=ach_src.encode()
+    # Telegram uses GitHub Pages, where the badge mapping is already published.
+    # Older VPS frontend copies may have a different layout. Never overwrite them.
     js=ROOT/"achievements.js"
-    js_src=js.read_text()
-    if "last_day_2026:" not in js_src:
-        anchor="const EVENT_BADGE_IMAGES = Object.freeze({"
-        if js_src.count(anchor)!=1:raise RuntimeError("Unknown badge frontend")
-        js_src=js_src.replace(anchor,anchor+'\n    last_day_2026: "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",',1)
-    new[js]=js_src.encode()
+    if js.is_file():
+        js_src=js.read_text()
+        if "last_day_2026:" not in js_src:
+            anchor="const EVENT_BADGE_IMAGES = Object.freeze({"
+            if js_src.count(anchor)==1:
+                js_src=js_src.replace(anchor,anchor+'\n    last_day_2026: "https://nyan-wallet-bridge.qwertsyik.workers.dev/api/last-day/badge",',1)
+                new[js]=js_src.encode()
+            else:
+                print("Local legacy achievements.js preserved; GitHub Pages contains the badge mapping.")
     init=ROOT/"server/__init__.py"
     source=init.read_text()
     if "register_last_day(backend_app.app)" not in source:source=source.rstrip()+HOOK
