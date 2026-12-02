@@ -1,3 +1,4 @@
+import os
 """Season workspace. Budgets and outcomes remain controlled by the organizer."""
 import asyncio,json,logging
 from datetime import datetime,timezone,timedelta
@@ -159,8 +160,10 @@ def action(p:Action,x_telegram_init_data:str=Header(default='')):
 def state(x_telegram_init_data:str=Header(default='')):
  user=auth(x_telegram_init_data);uid=user['id'];admin=core.is_owner(uid)
  with core.engine.begin() as c:
-  users=w.core.User.__table__;c.execute(select(users.c.telegram_id).where(users.c.telegram_id==uid).with_for_update()).first()
-  c.execute(seen.delete().where(seen.c.user_id==uid));c.execute(seen.insert().values(user_id=uid,seen_at=w.now()))
+  users=w.core.User.__table__
+  if os.getenv('NYAN_MIGRATION_STAGING') != '1':
+   c.execute(select(users.c.telegram_id).where(users.c.telegram_id==uid).with_for_update()).first()
+   c.execute(seen.delete().where(seen.c.user_id==uid));c.execute(seen.insert().values(user_id=uid,seen_at=w.now()))
   sid=c.execute(select(w.settings.c.active_season_id)).scalar_one();co=own(c,uid,sid)
   cs=[dict(r) for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid)).mappings()]
   visible=[]

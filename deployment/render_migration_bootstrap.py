@@ -161,3 +161,7 @@ async def upload(request: Request, background_tasks: BackgroundTasks,
             path.unlink(missing_ok=True)
         lock.release()
         raise
+
+
+if os.environ.get("NYAN_RUNTIME_MODE") == "wallet":
+    from deployment.wallet_runtime import app
