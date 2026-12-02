@@ -13,7 +13,7 @@ from urllib.error import HTTPError
 
 ROOT=Path("/opt/nyan-wallet")
 BASE="https://raw.githubusercontent.com/qwertsyik0/nyan-wallet/"
-REV="81fd189ad1a34060b77c672117e31a008726cb51"
+REV="15e350fec41b1e5d3568f8c0ae7bc55462669df3"
 SERVICE="nyan-wallet"
 API="http://127.0.0.1:8000"
 FILES=["server/last_day.py","last-day.html","last-day-entry.js"]
@@ -44,7 +44,7 @@ def verify():
             with urlopen(API+"/api/health",timeout=4) as r:
                 if r.status!=200:raise RuntimeError("health")
             with urlopen(API+"/openapi.json",timeout=4) as r:paths=json.load(r)["paths"]
-            if not {"/api/last-day/status","/api/last-day/answer","/api/last-day/control","/api/prize-gifts/state"}<=paths.keys():raise RuntimeError("routes")
+            if not {"/api/last-day/status","/api/last-day/answer","/api/last-day/join","/api/last-day/control","/api/prize-gifts/state"}<=paths.keys():raise RuntimeError("routes")
             if any(p.startswith(("/api/world/","/api/world-intro")) for p in paths):raise RuntimeError("old World is active")
             try:
                 urlopen(API+"/api/last-day/status",timeout=4)
@@ -76,7 +76,8 @@ def main():
     html=index.read_text()
     if "last-day-entry.js" not in html:
         if "</body>" not in html:raise RuntimeError("Unexpected index")
-        html=html.replace("</body>",'<script src="./last-day-entry.js?v=20261202-beta1"></script>\n</body>',1)
+        html=html.replace("</body>",'<script src="./last-day-entry.js?v=20261202-beta2"></script>\n</body>',1)
+    html=re.sub(r"last-day-entry\.js\?v=[^\x22]+","last-day-entry.js?v=20261202-beta2",html)
     new[index]=html.encode()
     old={p:p.read_bytes() if p.exists() else None for p in new}
     backup=Path("/root/nyan_wallet_backups")/("last-day-beta-"+time.strftime("%Y%m%d-%H%M%S")+"-"+str(os.getpid()))
@@ -95,7 +96,7 @@ def main():
         run("systemctl","restart",SERVICE)
         print("ROLLBACK",backup)
         raise
-    print("LAST_DAY_BETA_INSTALLED")
+    print("LAST_DAY_BETA_V2_INSTALLED")
     print("Wallet health OK; anonymous access denied; old World remains retired")
     print("Beta remains closed until owner presses Start")
     print("Backup:",backup)
