@@ -45,3 +45,7 @@
   .ach-hall-view .ach-title{font-size:12px}
 }
 @media(max-width:310px){.ach-hall-view .ach-grid{grid-template-columns:1fr}}
+
+/* Last Day: circular collectible, without altering other achievement images. */
+img[src*="/api/last-day/badge"]{aspect-ratio:1;object-fit:cover!important;object-position:center;border-radius:50%!important;clip-path:circle(50%);display:block}
+.ach-image-icon:has(img[src*="/api/last-day/badge"]),.ach-selected-icon:has(img[src*="/api/last-day/badge"]){border-radius:50%;background:transparent;border-color:transparent;overflow:hidden}
