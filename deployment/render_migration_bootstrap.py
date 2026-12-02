@@ -42,7 +42,13 @@ def database():
 def existing_marker(connection):
     if connection.execute("SELECT to_regclass('public.nyan_render_migration')").fetchone()[0]:
         row = connection.execute("SELECT dump_sha256,report FROM public.nyan_render_migration WHERE id=1").fetchone()
-        if row and row[0] == os.environ["NYAN_MIGRATION_DUMP_SHA256"]:
+        accepted = {os.environ["NYAN_MIGRATION_DUMP_SHA256"]}
+        if os.environ.get("NYAN_MIGRATION_FINAL_SYNC") == "1":
+            previous = os.environ.get("NYAN_MIGRATION_PREVIOUS_SHA256", "")
+            if len(previous) != 64:
+                raise RuntimeError("Previous verified backup identity missing")
+            accepted.add(previous)
+        if row and row[0] in accepted:
             return json.loads(row[1])
         raise RuntimeError("Unexpected migration marker")
     return None
@@ -55,11 +61,25 @@ def restore(path):
             if not connection.execute("SELECT pg_try_advisory_lock(72491202)").fetchone()[0]:
                 raise RuntimeError("Another migration owns the database lock")
             old = existing_marker(connection)
-            if old:
+            if old and old["verified_dump_sha256"] == os.environ["NYAN_MIGRATION_DUMP_SHA256"]:
                 state.update(phase="verified", report=old)
                 return
+            final_sync = bool(old) and os.environ.get("NYAN_MIGRATION_FINAL_SYNC") == "1"
+            if final_sync:
+                previous_counts = json.loads(os.environ["NYAN_MIGRATION_PREVIOUS_COUNTS_JSON"])
+                actual_tables = {a+"."+b for a,b in connection.execute("""SELECT schemaname,tablename FROM pg_tables
+                    WHERE schemaname !~ '^pg_' AND schemaname<>'information_schema'
+                    AND NOT (schemaname='public' AND tablename='nyan_render_migration')""").fetchall()}
+                if actual_tables != set(previous_counts):
+                    raise RuntimeError("Preview table set changed; final sync refused")
+                for name, count in previous_counts.items():
+                    schema, table = name.split(".",1)
+                    actual = connection.execute(sql.SQL("SELECT count(*) FROM {}.{}").format(
+                        sql.Identifier(schema),sql.Identifier(table))).fetchone()[0]
+                    if actual != count:
+                        raise RuntimeError("Preview data changed; final sync refused")
             names = connection.execute("SELECT tablename FROM pg_tables WHERE schemaname='public'").fetchall()
-            if names:
+            if names and not final_sync:
                 raise RuntimeError("Destination is not empty; no restore attempted")
             params = conninfo_to_dict(url)
             env = {k:v for k,v in os.environ.items() if not k.startswith("PG")}
@@ -73,8 +93,9 @@ def restore(path):
             binary = Path(package.origin).parent / "pginstall/bin/pg_restore"
             binary.chmod(0o700)
             state.update(phase="restoring")
+            clean_flags = ["--clean", "--if-exists"] if final_sync else []
             result = subprocess.run([str(binary), "--no-owner", "--no-acl", "--single-transaction",
-                "--exit-on-error", "--dbname", params["dbname"], str(path)], env=env,
+                "--exit-on-error", *clean_flags, "--dbname", params["dbname"], str(path)], env=env,
                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=600)
             if result.returncode:
                 # Do not log SQL rows, connection strings or credential values.
@@ -83,6 +104,7 @@ def restore(path):
             expected = json.loads(os.environ["NYAN_MIGRATION_COUNTS_JSON"])
             actual_names = {a+"."+b for a,b in connection.execute("""SELECT schemaname,tablename FROM pg_tables
                 WHERE schemaname !~ '^pg_' AND schemaname<>'information_schema'""").fetchall()}
+            actual_names.discard("public.nyan_render_migration")
             if actual_names != set(expected):
                 raise RuntimeError("Restored table set differs from manifest")
             mismatches = []
@@ -99,9 +121,10 @@ def restore(path):
                       "verified_dump_sha256":os.environ["NYAN_MIGRATION_DUMP_SHA256"],
                       "source_unchanged":True, "wallet_started":False}
             with connection.transaction():
-                connection.execute("""CREATE TABLE public.nyan_render_migration
+                connection.execute("""CREATE TABLE IF NOT EXISTS public.nyan_render_migration
                     (id integer PRIMARY KEY, dump_sha256 text NOT NULL, report text NOT NULL)""")
-                connection.execute("INSERT INTO public.nyan_render_migration VALUES(1,%s,%s)",
+                connection.execute("""INSERT INTO public.nyan_render_migration VALUES(1,%s,%s)
+                    ON CONFLICT(id) DO UPDATE SET dump_sha256=excluded.dump_sha256,report=excluded.report""",
                     (os.environ["NYAN_MIGRATION_DUMP_SHA256"], json.dumps(report)))
             state.update(phase="verified", report=report)
     except Exception as error:
