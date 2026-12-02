@@ -5,6 +5,7 @@ import json
 import os
 import re
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -55,6 +56,15 @@ def main():
     if Path.cwd().resolve() != BASE or not (BASE / "venv/bin/python").is_file():
         raise RuntimeError("Run in /home/nyanteam/new_bot on MJ Drive")
     os.umask(0o077)
+    original_resolve = socket.getaddrinfo
+    def resolve(host, port, family=0, type=0, proto=0, flags=0):
+        answers = original_resolve(host, port, family, type, proto, flags)
+        if host == "api.telegram.org":
+            ipv6 = [item for item in answers if item[0] == socket.AF_INET6]
+            if ipv6:
+                return ipv6
+        return answers
+    socket.getaddrinfo = resolve
     before = (BASE / ".env").read_text()
     cfg = read_env(before)
     token = cfg.get("BOT_TOKEN", "")
