@@ -101,6 +101,7 @@ def main():
     temp.write_text("\n".join(lines) + "\n")
     temp.chmod(0o600)
     temp.replace(BASE / ".env")
+    os.environ.update(updates)
     # Do not discard Telegram updates accumulated during the brief restart.
     changed = bot_source.replace("drop_pending_updates=True", "drop_pending_updates=False")
     compile(changed, "bot.py", "exec")
