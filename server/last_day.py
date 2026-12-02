@@ -247,7 +247,7 @@ def reward_skin(conn, now):
     data = (ART/"last-day-background.webp").read_bytes()
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         raise RuntimeError("Invalid reward image")
-    width,height=1200,675  # pinned, validated artwork dimensions
+    width,height=480,270  # verified dimensions of optimized reward artwork
     digest=hashlib.sha256(data).hexdigest()
     skins=WalletSkin.__table__
     sid=conn.scalar(select(skins.c.id).where(skins.c.image_sha256==digest, skins.c.title==TITLE))
