@@ -39,9 +39,12 @@ def telegram(method, data):
     except Exception: raise RuntimeError("Telegram API request failed") from None
     if not result.get("ok"):raise RuntimeError("Telegram rejected request")
     return result["result"]
+BOT_READY=False
+if TOKEN:
+    try: BOT_READY=telegram("getMe",{}).get("username","").lower()=="nyanworld_bot"
+    except RuntimeError: pass
 if ACTIVE:
-    if not TOKEN or len(os.getenv("NYAN_WORLD_WEBHOOK_SECRET",""))<32:raise RuntimeError("World bot configuration incomplete")
-    if telegram("getMe",{}).get("username","").lower()!="nyanworld_bot":raise RuntimeError("Wrong Telegram bot")
+    if not BOT_READY or len(os.getenv("NYAN_WORLD_WEBHOOK_SECRET",""))<32:raise RuntimeError("World bot configuration incomplete or invalid")
 meta=MetaData()
 users=Table("world_profiles",meta,Column("telegram_id",BigInteger,primary_key=True,autoincrement=False),
     Column("username",String(64)),Column("first_name",String(255)),Column("last_name",String(255)),Column("last_seen_at",DateTime(timezone=True)))
@@ -120,7 +123,7 @@ app.include_router(world.router);app.include_router(hub.router);app.include_rout
 def health():
     with psycopg.connect(URL) as db:
         source,report=db.execute("SELECT source,report FROM nyan_world.migration_state WHERE id=1").fetchone()
-    return {"ok":True,"service":"NYAN WORLD","active":ACTIVE,"wallet_loaded":False,"source":source,
+    return {"ok":True,"service":"NYAN WORLD","active":ACTIVE,"bot_ready":BOT_READY,"wallet_loaded":False,"source":source,
             "countries":report.get("nw_countries"),"requests":report.get("nw_requests"),"world_tables":len(report)}
 @app.post("/internal/world/import")
 async def import_world(request:Request):
