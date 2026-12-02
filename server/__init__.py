@@ -112,7 +112,7 @@ else:
     register_transfers(backend_app.app)
     register_antifraud(backend_app.app)
     print_recent_wallet_transfers_20261011()
-    register_world(backend_app.app)
+    pass  # NYAN WORLD moved to its independent service
     register_broadcast(backend_app.app)
     register_maintenance(backend_app.app)
     register_quote_reflection(backend_app.app)
@@ -158,7 +158,7 @@ if os.getenv('NYAN_RESTORE_SCHEMA_ONLY') == '1':
     world_hub_metadata.create_all(backend_app.engine)
     prize_gifts_metadata.create_all(backend_app.engine)
 else:
-    register_world_hub(backend_app.app)
+    pass  # NYAN WORLD moved to its independent service
     register_prize_gifts(backend_app.app)
 
 # WALLET_PLUS_V1
@@ -174,11 +174,10 @@ from .world_news import register_world_news, m as world_news_metadata
 if os.getenv("NYAN_RESTORE_SCHEMA_ONLY") == "1":
     world_news_metadata.create_all(backend_app.engine)
 else:
-    register_world_news(backend_app.app)
-
+    pass  # NYAN WORLD moved to its independent service
 # WORLD_INTRO_V1
 from .world_intro import register_world_intro, m as world_intro_metadata
 if os.getenv("NYAN_RESTORE_SCHEMA_ONLY") == "1":
     world_intro_metadata.create_all(backend_app.engine)
 else:
-    register_world_intro(backend_app.app)
+    pass  # NYAN WORLD moved to its independent service
