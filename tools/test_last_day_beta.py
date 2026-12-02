@@ -3,7 +3,7 @@ import importlib.util
 import os
 import sys
 import types
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -38,6 +38,7 @@ other=next(iter(game.BETA_IDS-{owner}))
 def headers(uid):return {"X-Telegram-Init-Data":str(uid)}
 def status(uid):return c.get("/api/last-day/status",headers=headers(uid))
 def control(uid,action):return c.post("/api/last-day/control",headers=headers(uid),json={"action":action,"goal":3})
+def join(uid):return c.post("/api/last-day/join",headers=headers(uid),json={})
 def answer(uid,step,value):return c.post("/api/last-day/answer",headers=headers(uid),json={"step":step,"answer":value})
 assert c.get("/api/last-day/status").status_code==401
 assert status(42).status_code==403
@@ -49,11 +50,21 @@ assert not status(other).json()["visible"]
 assert answer(other,0,"память").status_code==409
 assert control(owner,"start").status_code==200
 assert status(other).json()["visible"]
+assert join(42).status_code==403
+assert not status(other).json()["joined"]
+assert answer(other,0,"память").status_code==409
+assert datetime.fromisoformat(status(owner).json()["ends_at"])-datetime.fromisoformat(status(owner).json()["started_at"])==timedelta(hours=12)
+order=[other,owner,next(iter(game.BETA_IDS-{owner,other}))]
+for i,uid in enumerate(order):
+    r=join(uid)
+    assert r.status_code==200,r.text
+    assert r.json()["task"]["clue"]==game.TASK_SETS[i][0]["clue"]
+    assert join(uid).json()["task"]==r.json()["task"]
 assert "answer" not in status(other).json()["task"]
 assert answer(other,1,"02").status_code==409
 assert answer(other,0,"wrong").status_code==400
-for uid in game.BETA_IDS:
-    for step,task in enumerate(game.TASKS):
+for i,uid in enumerate(order):
+    for step,task in enumerate(game.TASK_SETS[i]):
         r=answer(uid,step,task["answer"])
         assert r.status_code==200,r.text
         assert r.json()["step"]==step+1

@@ -12,24 +12,169 @@ from .user_bans import BlockedUser
 BETA_IDS = frozenset({6289461565, 8482859806, 8587776155})
 BETA_OWNER = 6289461565
 m = MetaData()
-settings = Table("last_day_beta_settings", m, Column("id", Integer, primary_key=True),
+settings = Table("last_day_beta2_settings", m, Column("id", Integer, primary_key=True),
     Column("active", Boolean, nullable=False), Column("goal", Integer, nullable=False),
     Column("started_at", DateTime(timezone=True)), Column("ends_at", DateTime(timezone=True)))
-players = Table("last_day_beta_players", m, Column("telegram_id", BigInteger, primary_key=True),
-    Column("step", Integer, nullable=False), Column("updated_at", DateTime(timezone=True), nullable=False))
+players = Table("last_day_beta2_players", m, Column("telegram_id", BigInteger, primary_key=True),
+    Column("step", Integer, nullable=False), Column("ordinal", Integer, nullable=False, unique=True), Column("updated_at", DateTime(timezone=True), nullable=False))
 router = APIRouter(prefix="/api/last-day")
-TASKS = (
-    {"title": "Фрагмент 01 · Последняя запись", "clue": "Всё, что осталось от письма, — первые буквы строк:\nПисьма были сохранены.\nАрхив не отвечает.\nМолчание стало привычным.\nЯ всё ещё здесь.\nТихо закрывается дверь.\nЬ — последняя буква.",
-     "question": "Собери слово из первых букв.", "answer": "память"},
-    {"title": "Фрагмент 02 · Порядок событий", "clue": "Журнал событий перемешан:\n03 — первый отзыв\n01 — открытие магазина\n04 — тысячи покупок\n02 — первый заказ",
-     "question": "Что произошло сразу после открытия? Введи номер записи из двух цифр.", "answer": "02"},
-    {"title": "Фрагмент 03 · Восстановление", "clue": "В архиве осталось три слова: магазин, история, люди.\nМагазин может измениться. История может исчезнуть. Но именно ___ сохраняют воспоминания.",
-     "question": "Вставь пропущенное слово.", "answer": "люди"},
-)
+TASK_SETS = [
+  [
+    {
+      "speaker": "Няник",
+      "clue": "Я нашёл письмо. Первые буквы строк остались целыми:\nПисьма были сохранены.\nАрхив не отвечает.\nМолчание стало привычным.\nЯ всё ещё здесь.\nТихо закрывается дверь.\nЬ — последняя буква.",
+      "question": "Какое слово получилось?",
+      "answer": "память"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "На полке три коробки: А — 4 письма, Б — 7, В — 2. Из Б переложили два письма в В.",
+      "question": "Сколько писем осталось в Б?",
+      "answer": "5"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "На обороте фотографии: 03 — отзыв, 01 — открытие, 04 — юбилей, 02 — заказ.",
+      "question": "Номер события сразу после открытия?",
+      "answer": "02"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Пароль написан задом наперёд: ВИХРА.",
+      "question": "Прочитай справа налево.",
+      "answer": "архив"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "Ключи: 2, 4, 8, 16, …",
+      "question": "Какое число дальше?",
+      "answer": "32"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Письмо: «Встретимся через 45 минут после 18:20».",
+      "question": "Во сколько? (ЧЧ:ММ)",
+      "answer": "19:05"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "В слове КОШЕЛЁК потерялись все гласные.",
+      "question": "Запиши оставшиеся согласные подряд.",
+      "answer": "кшлк"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Код: первая буква слова ДОМ, вторая слова КОТ, последняя слова СОМ.",
+      "question": "Какое слово получилось?",
+      "answer": "дом"
+    }
+  ],
+  [
+    {
+      "speaker": "Мишнян",
+      "clue": "На записке первые буквы строк: \nСвет погас.\nЕщё есть время.\nКлюч найден.\nРядом письмо.\nЕго надо открыть.\nТихо.",
+      "question": "Собери слово.",
+      "answer": "секрет"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "В коробке 12 фотографий. Четыре отдали, три нашли.",
+      "question": "Сколько фотографий теперь?",
+      "answer": "11"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Слово записано наоборот: ОМЬСИП.",
+      "question": "Расшифруй.",
+      "answer": "письмо"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "Журнал: 04 — отправка, 02 — упаковка, 03 — оплата, 01 — заказ.",
+      "question": "Какой номер перед отправкой?",
+      "answer": "03"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "На замке числа: 3, 6, 12, 24, …",
+      "question": "Следующее число?",
+      "answer": "48"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "Записка оставлена в 17:35. Следующая появится через 50 минут.",
+      "question": "Когда? (ЧЧ:ММ)",
+      "answer": "18:25"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Из слова КАРТОЧКА убрали гласные.",
+      "question": "Запиши согласные подряд.",
+      "answer": "кртчк"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "Возьми первую букву слова КЛЮЧ, вторую слова ДОМ и последнюю слова СВЕТ.",
+      "question": "Какое слово получилось?",
+      "answer": "кот"
+    }
+  ],
+  [
+    {
+      "speaker": "Няник",
+      "clue": "Начала строк уцелели:\nКто-то оставил записку.\nЛампа ещё горит.\nЮный Няник ждёт.\nЧасть архива открыта.",
+      "question": "Собери слово.",
+      "answer": "ключ"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "В архиве 16 записок. Пять исчезли, две восстановили.",
+      "question": "Сколько осталось?",
+      "answer": "13"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "На этикетке написано: АКБЫЛУ.",
+      "question": "Прочитай в обратном направлении.",
+      "answer": "улыбка"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Записи: 03 — покупка, 04 — отзыв, 01 — знакомство, 02 — выбор.",
+      "question": "Какой номер сразу перед покупкой?",
+      "answer": "02"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "Последовательность: 5, 10, 20, 40, …",
+      "question": "Какое число дальше?",
+      "answer": "80"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "В 21:40 архив обещал открыться через 35 минут.",
+      "question": "Когда? (ЧЧ:ММ)",
+      "answer": "22:15"
+    },
+    {
+      "speaker": "Няник",
+      "clue": "У слова МАГАЗИН пропали гласные.",
+      "question": "Запиши согласные подряд.",
+      "answer": "мгзн"
+    },
+    {
+      "speaker": "Мишнян",
+      "clue": "Код: первая буква слова СНЕГ, вторая слова ДОМ, последняя слова ШУМ.",
+      "question": "Какое слово получилось?",
+      "answer": "сом"
+    }
+  ]
+]
+TOTAL = 8
 
 class Answer(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    step: int = Field(ge=0, le=2)
+    step: int = Field(ge=0, le=TOTAL-1)
     answer: str = Field(min_length=1, max_length=80)
 
 class Control(BaseModel):
@@ -55,11 +200,25 @@ def snapshot(conn, uid, owner):
         return result
     row = conn.execute(select(players).where(players.c.telegram_id == uid)).mappings().first()
     step = int(row["step"]) if row else 0
-    total = conn.scalar(select(func.count()).select_from(players).where(players.c.step == len(TASKS)))
+    tasks = TASK_SETS[(row["ordinal"]-1)%len(TASK_SETS)] if row else None
+    total = conn.scalar(select(func.count()).select_from(players).where(players.c.step == TOTAL))
     result.update(step=step, total=int(total), goal=cfg["goal"], ends_at=cfg["ends_at"],
-        started_at=cfg["started_at"], active=cfg["active"], chapter=1, completed=step == len(TASKS),
-        task={k:v for k,v in TASKS[step].items() if k != "answer"} if step < len(TASKS) else None)
+        started_at=cfg["started_at"], active=cfg["active"], joined=bool(row), question_count=TOTAL,
+        completed=step == TOTAL, task={k:v for k,v in tasks[step].items() if k != "answer"} if tasks and step < TOTAL else None)
     return result
+
+@router.post("/join")
+def join(x_telegram_init_data: str = Header(default="")):
+    _, uid = identity(x_telegram_init_data)
+    with core.engine.begin() as conn:
+        cfg = conn.execute(select(settings).with_for_update()).mappings().one()
+        if not cfg["active"] or not cfg["ends_at"] or cfg["ends_at"] <= core.now_utc():
+            raise HTTPException(409, "Архив пока закрыт")
+        row = conn.execute(select(players).where(players.c.telegram_id == uid)).first()
+        if row is None:
+            ordinal = int(conn.scalar(select(func.count()).select_from(players))) + 1
+            conn.execute(players.insert().values(telegram_id=uid, step=0, ordinal=ordinal, updated_at=core.now_utc()))
+        return snapshot(conn, uid, uid == BETA_OWNER)
 
 @router.get("/status")
 def status(x_telegram_init_data: str = Header(default="")):
@@ -75,15 +234,16 @@ def answer(payload: Answer, x_telegram_init_data: str = Header(default="")):
         cfg = conn.execute(select(settings).with_for_update()).mappings().one()
         if not cfg["active"] or not cfg["ends_at"] or cfg["ends_at"] <= core.now_utc():
             raise HTTPException(409, "Глава пока недоступна")
-        conn.execute(insert(players).values(telegram_id=uid, step=0, updated_at=core.now_utc())
-            .on_conflict_do_nothing(index_elements=["telegram_id"]))
-        row = conn.execute(select(players).where(players.c.telegram_id == uid).with_for_update()).mappings().one()
+        row = conn.execute(select(players).where(players.c.telegram_id == uid).with_for_update()).mappings().first()
+        if row is None:
+            raise HTTPException(409, "Сначала открой архив")
+        tasks = TASK_SETS[(row["ordinal"]-1)%len(TASK_SETS)]
         step = row["step"]
         if payload.step < step:
             return snapshot(conn, uid, owner)
-        if payload.step != step or step >= len(TASKS):
+        if payload.step != step or step >= TOTAL:
             raise HTTPException(409, "Сначала пройди предыдущий фрагмент")
-        if not hmac.compare_digest(payload.answer.strip().casefold().encode(), TASKS[step]["answer"].encode()):
+        if not hmac.compare_digest(payload.answer.strip().casefold().encode(), tasks[step]["answer"].encode()):
             raise HTTPException(400, "Код не подходит. Прочитай запись ещё раз.")
         conn.execute(players.update().where(players.c.telegram_id == uid).values(step=step+1, updated_at=core.now_utc()))
         return snapshot(conn, uid, owner)
@@ -100,7 +260,7 @@ def control(payload: Control, x_telegram_init_data: str = Header(default="")):
             if cfg["started_at"]:
                 raise HTTPException(409, "Событие уже запускалось")
             now = core.now_utc()
-            values = dict(active=True, started_at=now, ends_at=now+timedelta(days=3), goal=payload.goal)
+            values = dict(active=True, started_at=now, ends_at=now+timedelta(hours=12), goal=payload.goal)
         elif payload.action == "pause":
             values = dict(active=False)
         elif payload.action == "resume":
