@@ -41,6 +41,27 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="broadcast_bank_launch":
+        validate_fields(step,{"kind","body"})
+        from sqlalchemy import Table, MetaData, func
+        from sqlalchemy.dialects.postgresql import insert
+        body=w.string(step.get("body"),"текст рассылки",1600)
+        expected="🏦 в NYAN WORLD открылся международный банк! теперь государства могут оформлять кредиты до 10 000 GC, финансировать крупные проекты и восстанавливать экономику. стартовый капитал банка составляет 50 000 GC. новый раздел уже доступен в мини-приложении."
+        if body!=expected:w.fail("Текст не соответствует утверждённому")
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        recipients={uid}
+        for column in (core.User.telegram_id,w.countries.c.player_id,w.requests.c.author_id,w.notices.c.user_id,out.c.chat_id):
+            recipients.update(int(v) for v in c.execute(select(column).distinct()).scalars() if v is not None and int(v)>0)
+        prefix="world-broadcast:bank-launch-20261203:"
+        queued=0
+        for recipient in sorted(recipients):
+            source=prefix+str(recipient)
+            if c.execute(select(out.c.id).where(out.c.source_key==source)).first():continue
+            c.execute(out.insert().values(source_key=source,chat_id=recipient,body=body,state="pending",attempts=0,created_at=w.now()))
+            w.notify(c,recipient,body,telegram=False,mirror=False)
+            queued+=1
+        counts=dict(c.execute(select(out.c.state,func.count()).where(out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
+        return {"campaign":"bank-launch-20261203","recipients":len(recipients),"newly_queued":queued,"states":counts}
     if kind=="period_delivery_status":
         validate_fields(step,{"kind"})
         from sqlalchemy import Table, MetaData
