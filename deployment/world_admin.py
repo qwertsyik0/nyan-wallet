@@ -41,6 +41,20 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="submit_and_review":
+        validate_fields(step,{"kind","country_id","country","title","body","comment","budget_delta","income_delta","expense_delta","debt_delta","indicators"})
+        co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
+        if co["season_id"]!=sid or co["name"]!=step.get("country") or co["player_id"]!=uid:
+            w.fail("Заявку можно подать только от своей страны",403)
+        data={"country_id":co["id"],"kind":"decision","title":w.string(step.get("title"),"заголовок",160),"body":w.string(step.get("body"),"описание",12000)}
+        before=c.execute(select(w.requests.c.id).order_by(w.requests.c.id.desc()).limit(1)).scalar_one_or_none() or 0
+        audit_action(c,uid,uuid5(key,"submit"),"submit",data)
+        r=c.execute(select(w.requests).where(w.requests.c.id>before,w.requests.c.season_id==sid,w.requests.c.country_id==co["id"],w.requests.c.author_id==uid,w.requests.c.title==data["title"])).mappings().one()
+        review={k:step[k] for k in ("comment","budget_delta","income_delta","expense_delta","debt_delta","indicators") if k in step}
+        review.update(kind="review",id=r["id"],country=co["name"],title=r["title"],revision=r["revision"],status="approved",apply=True)
+        result=run_step(c,sid,uid,uuid5(key,"decision"),review)
+        result["before"]=country_public(co)
+        return result
     if kind=="review":
         validate_fields(step,{"kind","id","country","title","revision","status","comment","budget_delta","income_delta","expense_delta","debt_delta","indicators","apply","due_at"})
         r=w.row(c,w.requests,w.integer(step.get("id"),"заявка",1))
