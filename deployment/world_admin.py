@@ -51,6 +51,10 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="daily_settle_20261204":
+        validate_fields(step,{"kind"})
+        from deployment import world_daily
+        return world_daily.settle(c,sid,uid,key)
     if kind=="broadcast_bank_launch":
         validate_fields(step,{"kind","body"})
         from sqlalchemy import Table, MetaData, func
