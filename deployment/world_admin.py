@@ -1,0 +1,122 @@
+"""Render control-plane-only World administration. No public admin HTTP route."""
+import hashlib
+import json
+import os
+from uuid import UUID, uuid5
+from sqlalchemy import select
+from fastapi import HTTPException
+from server import nyan_world as w, world_news as news, backend_app as core
+
+def log(value):
+    print("WORLD_ADMIN "+w.pack(value),flush=True)
+
+def country_public(co):
+    return {k:co[k] for k in ("id","name","budget","income","expense","debt","frozen")} | {"indicators":json.loads(co["indicators"])}
+
+def snapshot(c,sid):
+    cs=[dict(x) for x in c.execute(select(w.countries).where(w.countries.c.season_id==sid).order_by(w.countries.c.id)).mappings()]
+    for co in cs:log({"country":country_public(co)})
+    for r in c.execute(select(w.requests).where(w.requests.c.season_id==sid,w.requests.c.status.in_(["submitted","needs_revision","approved","in_progress"])).order_by(w.requests.c.id)).mappings():
+        log({"request":{k:r[k] for k in ("id","country_id","title","body","kind","status","revision","comment","effects")}})
+    log({"snapshot_complete":True,"season_id":sid})
+
+def validate_fields(d,allowed):
+    if not isinstance(d,dict) or set(d)-set(allowed):
+        w.fail("Некорректные поля административной команды")
+
+def delta_indicators(co,deltas):
+    existing=json.loads(co["indicators"])
+    result={}
+    for requested,delta in w.indicators(deltas).items():
+        matches=[k for k in existing if k.casefold()==requested.casefold()]
+        if len(matches)!=1:w.fail("Показатель отсутствует или неоднозначен: "+requested)
+        k=matches[0]
+        result[k]=max(0,min(100,existing[k]+delta))
+    return result
+
+def audit_action(c,uid,key,kind,data):
+    p=w.Action(operation_id=key,kind=kind,data=data)
+    w.perform(c,{"id":uid},p)
+    c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind=kind,payload=w.pack(data),created_at=w.now()))
+
+def run_step(c,sid,uid,key,step):
+    kind=step.get("kind")
+    if kind=="review":
+        validate_fields(step,{"kind","id","country","title","revision","status","comment","budget_delta","income_delta","expense_delta","debt_delta","indicators","apply","due_at"})
+        r=w.row(c,w.requests,w.integer(step.get("id"),"заявка",1))
+        co=w.row(c,w.countries,r["country_id"])
+        if r["season_id"]!=sid or r["revision"]!=step.get("revision") or r["title"]!=step.get("title") or co["name"]!=step.get("country") or r["status"]!="submitted":
+            w.fail("Заявка изменилась: "+str(r["id"]),409)
+        status=step.get("status")
+        e={"budget_delta":w.integer(step.get("budget_delta",0),"бюджет"),"indicators":delta_indicators(co,step.get("indicators",{}))}
+        for name in ("income","expense","debt"):
+            if name+"_delta" in step:e[name]=w.integer(co[name]+w.integer(step[name+"_delta"],name),"новое значение "+name,0)
+        if r["kind"]=="registration" and (e["budget_delta"] or e["indicators"] or any(k in e for k in ("income","expense","debt"))):w.fail("Регистрация не меняет бюджет и показатели")
+        if step.get("apply") and (status!="approved" or r["kind"]=="registration"):w.fail("Некорректное применение")
+        data={"id":r["id"],"status":status,"comment":step.get("comment",""),"effects":e,"due_at":step.get("due_at","")}
+        audit_action(c,uid,uuid5(key,"review"),"review",data)
+        if step.get("apply"):audit_action(c,uid,uuid5(key,"apply"),"apply",{"id":r["id"]})
+        return {"request_id":r["id"],"status":w.row(c,w.requests,r["id"])["status"],"country":country_public(w.row(c,w.countries,co["id"])),"effects":e}
+    if kind=="apply":
+        validate_fields(step,{"kind","id","revision","title","country"})
+        r=w.row(c,w.requests,w.integer(step.get("id"),"заявка",1))
+        co=w.row(c,w.countries,r["country_id"])
+        if r["season_id"]!=sid or r["revision"]!=step.get("revision") or r["title"]!=step.get("title") or co["name"]!=step.get("country"):
+            w.fail("Заявка изменилась",409)
+        audit_action(c,uid,key,"apply",{"id":r["id"]})
+        return {"request_id":r["id"],"status":w.row(c,w.requests,r["id"])["status"],"country":country_public(w.row(c,w.countries,co["id"]))}
+    if kind in {"budget","country_metrics","notify"}:
+        validate_fields(step,{"kind","country_id","country","delta","reason","income_delta","expense_delta","debt_delta","indicators","body"})
+        co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
+        if co["season_id"]!=sid or co["name"]!=step.get("country"):w.fail("Страна изменилась",409)
+        if kind=="budget":
+            audit_action(c,uid,key,"budget",{"country_id":co["id"],"delta":step["delta"],"reason":step["reason"]})
+        elif kind=="country_metrics":
+            data={k:co[k] for k in ("id","season_id","name","leader","player_id","income","expense","debt","frozen","notes")}
+            for name in ("income","expense","debt"):
+                if name+"_delta" in step:data[name]=w.integer(co[name]+w.integer(step[name+"_delta"],name),name,0)
+            data["indicators"]={**json.loads(co["indicators"]),**delta_indicators(co,step.get("indicators",{}))}
+            audit_action(c,uid,key,"country",data)
+        else:
+            body=w.string(step.get("body"),"сообщение",5000)
+            if not co["player_id"]:w.fail("Страна не занята")
+            w.notify(c,co["player_id"],body)
+        return {"country":country_public(w.row(c,w.countries,co["id"])),"kind":kind}
+    if kind=="news":
+        validate_fields(step,{"kind","category","title","body"})
+        values=news.content(w.string(step.get("category"),"рубрика",120),w.string(step.get("title"),"заголовок",160),w.string(step.get("body"),"текст",12000))
+        stamp=w.now()
+        nid=c.execute(news.posts.insert().values(**values,revision=1,published_revision=1,published_content=w.pack(values),published_at=stamp,created_at=stamp,updated_at=stamp)).inserted_primary_key[0]
+        return {"news_id":nid,"title":values["title"]}
+    w.fail("Неподдерживаемая административная операция")
+
+def run():
+    raw=os.getenv("NYAN_WORLD_ADMIN_COMMAND","").strip()
+    if not raw:return
+    try:
+        if os.getenv("NYAN_WORLD_ACTIVE")!="1" or os.getenv("NYAN_RUNTIME_MODE")!="world":w.fail("World не активен")
+        if len(raw)>50000:w.fail("Команда слишком велика")
+        cmd=json.loads(raw)
+        validate_fields(cmd,{"id","snapshot","steps"})
+        key=UUID(cmd["id"]);uid=core.OWNER_TELEGRAM_ID
+        steps=cmd.get("steps",[])
+        if not isinstance(steps,list) or len(steps)>20 or not all(isinstance(s,dict) for s in steps):w.fail("До 20 операций")
+        digest=hashlib.sha256(raw.encode()).hexdigest()
+        with core.engine.begin() as c:
+            if c.exec_driver_sql("SELECT current_schema()").scalar_one()!="nyan_world":w.fail("Неверная схема")
+            sid=c.execute(select(w.settings.c.active_season_id).where(w.settings.c.id==1).with_for_update()).scalar_one()
+            if not sid:w.fail("Нет текущего сезона")
+            if steps and w.row(c,w.seasons,sid)["status"]!="active":w.fail("Сезон не активен")
+            old=c.execute(select(w.audit).where(w.audit.c.operation_id==str(key))).mappings().first()
+            if old:
+                saved=json.loads(old["payload"])
+                if old["kind"]!="render_admin" or saved["digest"]!=digest:w.fail("ID команды уже занят",409)
+                log({"id":str(key),"repeated":True,"results":saved["results"]})
+            elif steps:
+                results=[run_step(c,sid,uid,uuid5(key,str(i)),s) for i,s in enumerate(steps)]
+                c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind="render_admin",payload=w.pack({"digest":digest,"steps":steps,"results":results}),created_at=w.now()))
+            else:results=[]
+            if cmd.get("snapshot"):snapshot(c,sid)
+        if not old:log({"id":str(key),"committed":True,"results":results})
+    except HTTPException as e:log({"committed":False,"error":e.detail})
+    except Exception as e:log({"committed":False,"error_type":type(e).__name__})
