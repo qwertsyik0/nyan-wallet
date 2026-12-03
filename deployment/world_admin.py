@@ -18,6 +18,16 @@ def snapshot(c,sid):
     for co in cs:log({"country":country_public(co)})
     for r in c.execute(select(w.requests).where(w.requests.c.season_id==sid,w.requests.c.status.in_(["submitted","needs_revision","approved","in_progress"])).order_by(w.requests.c.id)).mappings():
         log({"request":{k:r[k] for k in ("id","country_id","title","body","kind","status","revision","comment","effects")}})
+    from server import world_bank as bank
+    for r in c.execute(select(bank.loans).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(("submitted","active","overdue")))).mappings():
+        log({"bank_loan":{k:r[k] for k in ("id","country_id","product","principal","outstanding","rate","term","paid","missed","status","purpose","comment")}})
+    fund=c.execute(select(bank.funds).where(bank.funds.c.id==sid)).mappings().first()
+    log({"bank_reserve":fund["cash"] if fund else None})
+    for a in c.execute(select(w.audit).where(w.audit.c.kind.in_(("cycle","cycle_batch"))).order_by(w.audit.c.id.desc()).limit(110)).mappings():
+        d=json.loads(a["payload"])
+        log({"cycle_audit":{"id":a["id"],"kind":a["kind"],"created_at":str(a["created_at"]),"data":{k:d[k] for k in ("country_id","reason","period_date","from","to","days","season_id") if k in d}}})
+    for a in c.execute(select(w.assets).where(w.assets.c.season_id==sid)).mappings():
+        log({"asset":{k:a[k] for k in ("id","country_id","title","status","remaining","income","expense","condition")}})
     log({"snapshot_complete":True,"season_id":sid})
 
 def validate_fields(d,allowed):
