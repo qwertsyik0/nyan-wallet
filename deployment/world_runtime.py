@@ -187,14 +187,14 @@ def send_one():
         if body.startswith("NYAN_TG_RICH_V1:"):
             rich=json.loads(body.split(":",1)[1]);data.update(text=rich["text"],parse_mode="HTML",
                 reply_markup={"inline_keyboard":[rich["buttons"]]})
-        if "Расчётный период 30.11.2026 — 03.12.2026" in body and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
+        if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
             from html import escape
             data["text"]="\n".join("<b>"+escape(line)+"</b>" if line.startswith("Совет советника:") else escape(line) for line in body.split("\n"))
             data["parse_mode"]="HTML"
         telegram("sendMessage",data);state="sent"
     except Exception:state="failed"
     with engine.begin() as c:c.execute(outbox.update().where(outbox.c.id==item["id"]).values(state=state))
-    if "Расчётный период 30.11.2026 — 03.12.2026" in body and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
+    if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
         country=next((line[8:] for line in body.splitlines() if line.startswith("Страна: ")),"?")
         print("WORLD_PERIOD_DELIVERY "+json.dumps({"id":item["id"],"country":country,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
     if item["source_key"].startswith("world-broadcast:bank-launch-20261203:"):
@@ -202,6 +202,11 @@ def send_one():
         with engine.connect() as c:
             counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.source_key.startswith("world-broadcast:bank-launch-20261203:")).group_by(outbox.c.state)).all())
         print("WORLD_BANK_BROADCAST "+json.dumps({"states":counts},ensure_ascii=False),flush=True)
+    if "Расчётный период 03.12.2026 — 04.12.2026" in body and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
+        from sqlalchemy import func
+        with engine.connect() as c:
+            counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.body.contains("Расчётный период 03.12.2026 — 04.12.2026"),outbox.c.body.contains("ФИНАНСОВЫЙ ОТЧЁТ")).group_by(outbox.c.state)).all())
+        print("WORLD_DAILY_DELIVERY "+json.dumps({"states":counts},ensure_ascii=False),flush=True)
     return True
 async def worker():
     while True:
