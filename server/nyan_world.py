@@ -447,7 +447,9 @@ def perform(c,user,p):
         if entry["reason"].startswith("Международный банк:"): fail("Банковские операции нельзя отменять отдельно от кредита")
         from server import world_bank
         from uuid import uuid5
-        if c.execute(select(world_bank.payments.c.id).where(world_bank.payments.c.operation_id==str(uuid5(UUID(entry["group_key"]),"bank-cycle")))).first(): fail("Период с обслуживанием кредита нельзя обратить автоматически")
+        try: bank_key=str(uuid5(UUID(entry["group_key"]),"bank-cycle"))
+        except (ValueError,TypeError): bank_key=None
+        if bank_key and c.execute(select(world_bank.payments.c.id).where(world_bank.payments.c.operation_id==bank_key)).first(): fail("Период с обслуживанием кредита нельзя обратить автоматически")
         reason=string(d.get("reason"),"причина исправления",1000)
         if c.execute(select(asset_periods.c.id).where(asset_periods.c.operation_id==entry["group_key"])).first():
             fail("Период с активами нельзя обратить автоматически. Исправь бюджет и состояние активов отдельно.")
