@@ -207,6 +207,9 @@ def effects(v):
 def apply_effects(c,r,uid,key):
     co=row(c,countries,r["country_id"])
     e=effects(json.loads(r["effects"]))
+    if "debt" in e:
+        from server import world_bank
+        world_bank.guard_debt(c,co,e["debt"])
     if e["budget_delta"]: money(c,co,e["budget_delta"],f"Заявка #{r['id']}: {r['title']}",key,uid)
     if "recipient_id" in e:
         target=row(c,countries,e["recipient_id"])
@@ -311,6 +314,9 @@ class Action(BaseModel):
 
 def perform(c,user,p):
     uid=int(user["id"]); d=p.data; key=str(p.operation_id)
+    if p.kind.startswith("bank_"):
+        from server import world_bank
+        return world_bank.handle(c,user,p)
     player_ops={"submit","resubmit","withdraw","read_notices"}
     if p.kind not in player_ops: owner(user)
     if p.kind=="asset_save":
@@ -398,6 +404,8 @@ def perform(c,user,p):
         if d.get("id"):
             old=row(c,countries,integer(d["id"],"страна",1))
             if old["season_id"]!=sid: fail("Страну нельзя переносить между сезонами")
+            from server import world_bank
+            world_bank.guard_debt(c,old,values["debt"])
             c.execute(countries.update().where(countries.c.id==old["id"]).values(**values))
             if old["player_id"]!=player:
                 notify(c,old["player_id"],f"Управление страной {old['name']} завершено")
@@ -420,6 +428,8 @@ def perform(c,user,p):
             extra_income,extra_expense,events=asset_cycle(c,co,key)
             income=co["income"]+extra_income; expense=co["expense"]+extra_expense
             money(c,co,income-expense,reason,key,uid)
+            from server import world_bank
+            world_bank.cycle(c,co,key,uid)
             if events:
                 notify(c,co["player_id"] or core.OWNER_TELEGRAM_ID,
                     f"Финансовый отчёт: {co['name']}\n{reason}\nДоход: {income}\nРасход: {expense}\n"
@@ -434,6 +444,10 @@ def perform(c,user,p):
         notify(c,co["player_id"] or core.OWNER_TELEGRAM_ID,f"Страна: {co['name']}\nБюджет обновлён: {co['budget']}. Основание: {reason}"); return
     if p.kind=="reverse":
         entry=row(c,ledger,integer(d.get("id"),"операция",1))
+        if entry["reason"].startswith("Международный банк:"): fail("Банковские операции нельзя отменять отдельно от кредита")
+        from server import world_bank
+        from uuid import uuid5
+        if c.execute(select(world_bank.payments.c.id).where(world_bank.payments.c.operation_id==str(uuid5(UUID(entry["group_key"]),"bank-cycle")))).first(): fail("Период с обслуживанием кредита нельзя обратить автоматически")
         reason=string(d.get("reason"),"причина исправления",1000)
         if c.execute(select(asset_periods.c.id).where(asset_periods.c.operation_id==entry["group_key"])).first():
             fail("Период с активами нельзя обратить автоматически. Исправь бюджет и состояние активов отдельно.")
