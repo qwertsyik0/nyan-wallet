@@ -170,6 +170,10 @@ async def webhook(request:Request):
     data=await request.json();message=data.get("message",{});chat=message.get("chat",{})
     if chat.get("type")=="private" and str(message.get("text","")).startswith("/start"):
         uid=int(chat["id"])
+        from sqlalchemy.dialects.postgresql import insert
+        profile=message.get("from",{})
+        values={"telegram_id":uid,"username":str(profile.get("username") or "")[:64],"first_name":str(profile.get("first_name") or "")[:255],"last_name":str(profile.get("last_name") or "")[:255],"last_seen_at":now()}
+        with engine.begin() as c:c.execute(insert(users).values(**values).on_conflict_do_update(index_elements=["telegram_id"],set_={k:v for k,v in values.items() if k!="telegram_id"}))
         await asyncio.to_thread(telegram,"sendMessage",{"chat_id":uid,"text":"NYAN WORLD\nОткрой кабинет своего государства.","reply_markup":{"inline_keyboard":[[{"text":"Открыть NYAN WORLD","web_app":{"url":PUBLIC}}]]}})
         with engine.begin() as c:c.execute(outbox.update().where(outbox.c.chat_id==uid,outbox.c.state=="failed").values(state="pending",attempts=0))
     return {"ok":True}
@@ -193,6 +197,11 @@ def send_one():
     if "Расчётный период 30.11.2026 — 03.12.2026" in body and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
         country=next((line[8:] for line in body.splitlines() if line.startswith("Страна: ")),"?")
         print("WORLD_PERIOD_DELIVERY "+json.dumps({"id":item["id"],"country":country,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
+    if item["source_key"].startswith("world-broadcast:bank-launch-20261203:"):
+        from sqlalchemy import func
+        with engine.connect() as c:
+            counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.source_key.startswith("world-broadcast:bank-launch-20261203:")).group_by(outbox.c.state)).all())
+        print("WORLD_BANK_BROADCAST "+json.dumps({"states":counts},ensure_ascii=False),flush=True)
     return True
 async def worker():
     while True:
