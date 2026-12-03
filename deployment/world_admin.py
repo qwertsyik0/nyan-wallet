@@ -41,6 +41,10 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="period_settle":
+        validate_fields(step,{"kind"})
+        from deployment import world_periods
+        return world_periods.settle(c,sid,uid,key)
     if kind=="period_inspect":
         validate_fields(step,{"kind"})
         from datetime import datetime,timezone
