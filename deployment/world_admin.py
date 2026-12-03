@@ -41,6 +41,13 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="period_delivery_status":
+        validate_fields(step,{"kind"})
+        from sqlalchemy import Table, MetaData
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        rows=c.execute(select(out).where(out.c.body.contains("Расчётный период 30.11.2026 — 03.12.2026"),out.c.body.contains("ФИНАНСОВЫЙ ОТЧЁТ")).order_by(out.c.id)).mappings().all()
+        details=[{"id":r["id"],"country":next((line[8:] for line in r["body"].splitlines() if line.startswith("Страна: ")),"?"),"recipient":"owner" if r["chat_id"]==uid else "player","state":r["state"]} for r in rows]
+        return {"total":len(details),"details":details}
     if kind=="period_settle":
         validate_fields(step,{"kind"})
         from deployment import world_periods
