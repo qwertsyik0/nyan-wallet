@@ -41,6 +41,24 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="period_inspect":
+        validate_fields(step,{"kind"})
+        from datetime import datetime,timezone
+        cutoff=datetime(2026,11,29,0,0,tzinfo=timezone.utc)
+        for a in c.execute(select(w.audit).where(w.audit.c.created_at>=cutoff).order_by(w.audit.c.id)).mappings():
+            if a["kind"] in {"cycle","cycle_batch","render_admin","country","review","apply","budget","asset_save","npc_sanctions_target","reverse","period_batch"}:
+                data=json.loads(a["payload"])
+                if a["kind"]=="cycle_batch":
+                    data={k:v for k,v in data.items() if k!="report"} | {"report_count":len(data.get("report",[])),"report_sample":data.get("report",[])[:1]}
+                if a["kind"]=="render_admin":
+                    data={k:v for k,v in data.items() if k in {"steps","results"}}
+                log({"period_audit":{"id":a["id"],"kind":a["kind"],"operation_id":a["operation_id"],"created_at":str(a["created_at"]),"data":data}})
+        for row in c.execute(select(w.ledger).where(w.ledger.c.season_id==sid,w.ledger.c.created_at>=cutoff).order_by(w.ledger.c.id)).mappings():
+            log({"period_ledger":{k:str(row[k]) if k=="created_at" else row[k] for k in ("id","country_id","delta","balance_after","reason","group_key","reversal_of","created_at")}})
+        for co in c.execute(select(w.countries).where(w.countries.c.season_id==sid).order_by(w.countries.c.id)).mappings():
+            log({"period_country":country_public(co)|{"occupied":bool(co["player_id"])}})
+        log({"period_assets":[dict(x) for x in c.execute(select(w.assets).where(w.assets.c.season_id==sid)).mappings()]})
+        return {"inspected":True}
     if kind=="npc_sanctions":
         validate_fields(step,{"kind","country_id","country","target_id","target","title","body","comment","effects","target_effects"})
         co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
