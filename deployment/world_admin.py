@@ -41,6 +41,46 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="npc_sanctions":
+        validate_fields(step,{"kind","country_id","country","target_id","target","title","body","comment","effects","target_effects"})
+        co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
+        target=w.row(c,w.countries,w.integer(step.get("target_id"),"цель",1))
+        if (co["season_id"]!=sid or target["season_id"]!=sid or co["id"]==target["id"]
+            or co["name"]!=step.get("country") or target["name"]!=step.get("target")
+            or co["name"]!="Польша" or not co["frozen"] or co["player_id"] not in (None,uid)):
+            w.fail("Не подтверждён статус NPC Польши или страна-цель",409)
+        if not target["player_id"] or target["player_id"]==uid:
+            w.fail("Не найден отдельный игрок страны-цели",409)
+        title=w.string(step.get("title"),"заголовок",160)
+        body=w.string(step.get("body"),"описание",12000)
+        comment=w.string(step.get("comment"),"комментарий",5000)
+        changes={}
+        for label,country in (("effects",co),("target_effects",target)):
+            d=step[label]
+            validate_fields(d,{"budget_delta","income_delta","expense_delta","indicators"})
+            delta=w.integer(d.get("budget_delta",0),"бюджет")
+            w.integer(country["budget"]+delta,"остаток бюджета",0)
+            changes[label]={"budget_delta":delta,"indicators":delta_indicators(country,d.get("indicators",{}))}
+            for name in ("income","expense"):
+                if name+"_delta" in d:changes[label][name]=w.integer(country[name]+w.integer(d[name+"_delta"],name),name,0)
+        ts=w.now()
+        rid=c.execute(w.requests.insert().values(season_id=sid,country_id=co["id"],author_id=uid,kind="decision",title=title,body=body,status="submitted",revision=1,comment="",effects="{}",due_at="",created_at=ts,updated_at=ts)).inserted_primary_key[0]
+        r=w.row(c,w.requests,rid)
+        w.request_event(c,r,uid)
+        c.execute(w.audit.insert().values(operation_id=str(uuid5(key,"npc_submit")),actor_id=uid,kind="npc_submit",payload=w.pack({"request_id":rid,"country_id":co["id"],"target_id":target["id"],"title":title,"body":body}),created_at=w.now()))
+        w.notify(c,uid,f"Заявка NPC #{rid} подана от имени Польши.\n{title}\n\n{body}",mirror=False)
+        audit_action(c,uid,uuid5(key,"review"),"review",{"id":rid,"status":"approved","comment":comment,"effects":changes["effects"],"due_at":""})
+        audit_action(c,uid,uuid5(key,"apply"),"apply",{"id":rid})
+        e=changes["target_effects"]
+        if e["budget_delta"]:
+            w.money(c,target,e["budget_delta"],f"Последствия санкций Польши по заявке #{rid}",str(uuid5(key,"target")),uid)
+        values={k:e[k] for k in ("income","expense") if k in e}
+        values["indicators"]=w.pack({**json.loads(target["indicators"]),**e["indicators"]})
+        c.execute(w.countries.update().where(w.countries.c.id==target["id"]).values(**values))
+        target_after=w.row(c,w.countries,target["id"])
+        c.execute(w.audit.insert().values(operation_id=str(uuid5(key,"target")),actor_id=uid,kind="npc_sanctions_target",payload=w.pack({"request_id":rid,"target_id":target["id"],"effects":e}),created_at=w.now()))
+        w.notify(c,target["player_id"],f"Дипломатическое уведомление NYAN WORLD.\nПольша (NPC) ввела пакет санкций против Финляндии.\n\n{body}\n\nПоследствия для Финляндии:\n"+w.effect_description(c,e)+f"\nКазна после операции: {target_after['budget']} GC.\nСальдо за период: {target_after['income']-target_after['expense']:+d} GC.\nВы можете подать ответное государственное решение.")
+        return {"request_id":rid,"status":w.row(c,w.requests,rid)["status"],"poland":country_public(w.row(c,w.countries,co["id"])),"finland":country_public(target_after),"target_effects":e}
     if kind=="submit_and_review":
         validate_fields(step,{"kind","country_id","country","title","body","comment","budget_delta","income_delta","expense_delta","debt_delta","indicators"})
         co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
