@@ -187,6 +187,8 @@ async def worker():
 @app.on_event("startup")
 async def startup():
     if ACTIVE:
+        from deployment import world_admin
+        await asyncio.to_thread(world_admin.run)
         await asyncio.to_thread(telegram,"setWebhook",{"url":PUBLIC+"/telegram/webhook","secret_token":os.environ["NYAN_WORLD_WEBHOOK_SECRET"],"allowed_updates":["message"]})
         await asyncio.to_thread(telegram,"setChatMenuButton",{"menu_button":{"type":"web_app","text":"NYAN WORLD","web_app":{"url":PUBLIC}}})
         app.state.worker=asyncio.create_task(worker());app.state.reminders=asyncio.create_task(hub.reminders())
