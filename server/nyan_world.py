@@ -314,6 +314,9 @@ class Action(BaseModel):
 
 def perform(c,user,p):
     uid=int(user["id"]); d=p.data; key=str(p.operation_id)
+    if p.kind.startswith("alliance_"):
+        from server import world_alliances
+        return world_alliances.handle(c,user,p)
     if p.kind.startswith("bank_"):
         from server import world_bank
         return world_bank.handle(c,user,p)
@@ -444,6 +447,7 @@ def perform(c,user,p):
         notify(c,co["player_id"] or core.OWNER_TELEGRAM_ID,f"Страна: {co['name']}\nБюджет обновлён: {co['budget']}. Основание: {reason}"); return
     if p.kind=="reverse":
         entry=row(c,ledger,integer(d.get("id"),"операция",1))
+        if entry["reason"].startswith("Международный союз:"): fail("Переводы союзов нельзя отменять отдельно от общей казны")
         if entry["reason"].startswith("Международный банк:"): fail("Банковские операции нельзя отменять отдельно от кредита")
         from server import world_bank
         from uuid import uuid5
