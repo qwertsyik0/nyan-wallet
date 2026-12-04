@@ -119,8 +119,15 @@ with psycopg.connect(URL) as db:
         db.execute("INSERT INTO nyan_world.migration_state VALUES(1,'verified_snapshot',%s::jsonb)",(json.dumps(report),))
 app=FastAPI(title="NYAN WORLD",docs_url=None,redoc_url=None,openapi_url=None)
 app.include_router(world.router);app.include_router(hub.router);app.include_router(news.router)
-from server import world_bank
+from server import world_bank, world_alliances
 from fastapi import Header
+@app.get("/api/world/alliances")
+def alliance_state(x_telegram_init_data:str=Header(default="",alias="X-Telegram-Init-Data")):
+    user=world.auth(x_telegram_init_data)
+    with engine.connect() as c:
+        sid=c.execute(select(world.settings.c.active_season_id).where(world.settings.c.id==1)).scalar_one()
+        return world_alliances.state(c,user,sid)
+
 @app.get("/api/world/bank")
 def bank_state(x_telegram_init_data:str=Header(default="",alias="X-Telegram-Init-Data")):
     user=world.auth(x_telegram_init_data)
@@ -222,6 +229,7 @@ async def worker():
 async def startup():
     if ACTIVE:
         await asyncio.to_thread(world_bank.initialize,engine)
+        await asyncio.to_thread(world_alliances.initialize,engine)
         from deployment import world_admin
         await asyncio.to_thread(world_admin.run)
         await asyncio.to_thread(telegram,"setWebhook",{"url":PUBLIC+"/telegram/webhook","secret_token":os.environ["NYAN_WORLD_WEBHOOK_SECRET"],"allowed_updates":["message"]})
