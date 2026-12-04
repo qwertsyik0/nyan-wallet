@@ -51,6 +51,10 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="alliance_smoke":
+        validate_fields(step,{"kind"})
+        from deployment import world_alliances_check
+        return world_alliances_check.run()
     if kind=="review_snapshot":
         validate_fields(step,{"kind"})
         from server import world_bank as bank
