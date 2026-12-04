@@ -207,6 +207,8 @@ def send_one():
         with engine.connect() as c:
             counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.body.contains("Расчётный период 03.12.2026 — 04.12.2026"),outbox.c.body.contains("ФИНАНСОВЫЙ ОТЧЁТ")).group_by(outbox.c.state)).all())
         print("WORLD_DAILY_DELIVERY "+json.dumps({"states":counts},ensure_ascii=False),flush=True)
+    if "ПОЛОЖИТЕЛЬНОЕ СОБЫТИЕ | NYAN WORLD" in body and "Событие выбрано случайным образом." in body:
+        print("WORLD_EVENT_DELIVERY "+json.dumps({"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
     return True
 async def worker():
     while True:
