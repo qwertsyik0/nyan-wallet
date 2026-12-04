@@ -18,14 +18,14 @@ def run():
             c.execute(w.settings.insert().values(id=1,active_season_id=1))
             for cid in range(1,5):
                 c.execute(w.countries.insert().values(id=cid,season_id=1,name=f"Test {cid}",leader="",player_id=100+cid,budget=2000,income=0,expense=0,debt=0,frozen=0,indicators="{}",notes=""))
-            def act(cid,kind,**d):
-                p=w.Action(operation_id=uuid4(),kind="alliance_"+kind,data=d)
+            def act(cid,operation,**d):
+                p=w.Action(operation_id=uuid4(),kind="alliance_"+operation,data=d)
                 w.perform(c,{"id":100+cid},p)
-            def denied(cid,kind,**d):
+            def denied(cid,operation,**d):
                 try:
-                    with c.begin_nested():act(cid,kind,**d)
+                    with c.begin_nested():act(cid,operation,**d)
                 except HTTPException:return
-                raise AssertionError("Unexpected permission: "+kind)
+                raise AssertionError("Unexpected permission: "+operation)
             def budget(cid):return w.row(c,w.countries,cid)["budget"]
             def alliance():return w.row(c,a.alliances,1)
             def total():return c.execute(select(func.sum(w.countries.c.budget))).scalar_one()+alliance()["treasury"]
