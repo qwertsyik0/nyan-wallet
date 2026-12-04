@@ -71,6 +71,40 @@ def run_step(c,sid,uid,key,step):
         if l["season_id"]!=sid or co["name"]!=step.get("country") or l["status"]!="submitted" or any(l[k]!=step.get(k) for k in ("principal","product","term","purpose")):w.fail("Кредитная заявка изменилась",409)
         audit_action(c,uid,key,"bank_review",{k:step[k] for k in ("id","approve","comment")})
         return {"loan_id":l["id"],"status":w.row(c,bank.loans,l["id"])["status"],"country":country_public(w.row(c,w.countries,co["id"]))}
+    if kind=="positive_event_two_20261204":
+        validate_fields(step,{"kind"})
+        eligible=[dict(r) for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid,w.countries.c.player_id.is_not(None),w.countries.c.player_id!=uid,w.countries.c.frozen==0,~w.countries.c.name.in_(("Эстония","Италия","Финляндия","США"))).order_by(w.countries.c.id)).mappings()]
+        if len(eligible)<2:w.fail("Недостаточно занятых стран")
+        previous=c.execute(select(w.audit.c.id).where(w.audit.c.kind=="positive_event_two_20261204")).first()
+        if previous:w.fail("Эта серия событий уже проведена",409)
+        # Deterministic random ordering from a single command key; no replacement.
+        chosen=sorted(eligible,key=lambda co:hashlib.sha256(key.bytes+str(co["id"]).encode()).digest())[:2]
+        scenarios=[
+            ("Рост спроса на отечественную продукцию","Предприятия получили дополнительный спрос на внутреннем рынке. Рост продаж и налоговых поступлений принёс государству внеплановый доход."),
+            ("Успешное развитие малого бизнеса","Новые предприятия начали работу раньше ожидаемого срока. Рост деловой активности и дополнительных налоговых поступлений укрепил экономику.")
+        ]
+        results=[]
+        for index,(co,(title,description)) in enumerate(zip(chosen,scenarios)):
+            event_key=uuid5(key,str(co["id"]))
+            bonus=700
+            before=co["budget"]
+            old=json.loads(co["indicators"])
+            updated=delta_indicators(co,{"экономика":2})
+            w.money(c,co,bonus,"Положительное событие: "+title,str(event_key),uid)
+            c.execute(w.countries.update().where(w.countries.c.id==co["id"]).values(indicators=w.pack({**old,**updated})))
+            metric=next(iter(updated))
+            change=updated[metric]-old[metric]
+            body=(f"🎉 ПОЛОЖИТЕЛЬНОЕ СОБЫТИЕ | NYAN WORLD\nСтрана: {co['name']}\n\n"
+                  f"{title}\n{description}\n\n"
+                  f"Бонус: +{bonus} GC\nЭкономика: +{change} п.\nКазна: {before} → {co['budget']} GC\n\n"
+                  "Событие выбрано случайным образом.\nС уважением, администрация NYAN WORLD.")
+            w.notify(c,co["player_id"],body,mirror=False)
+            w.notify(c,uid,"Копия организатору\n"+body,mirror=False)
+            result={"country":co["name"],"title":title,"bonus":bonus,"before":before,"after":co["budget"],"economy_before":old[metric],"economy_after":updated[metric]}
+            c.execute(w.audit.insert().values(operation_id=str(event_key),actor_id=uid,kind="positive_event",payload=w.pack(result),created_at=w.now()))
+            results.append(result)
+        c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind="positive_event_two_20261204",payload=w.pack({"season_id":sid,"eligible":len(eligible),"events":results}),created_at=w.now()))
+        return {"eligible":len(eligible),"events":results,"total_bonus":1400,"notices":4}
     if kind=="positive_event_three_20261204":
         validate_fields(step,{"kind"})
         eligible=[dict(r) for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid,w.countries.c.player_id.is_not(None),w.countries.c.player_id!=uid,w.countries.c.frozen==0,w.countries.c.name!="Эстония").order_by(w.countries.c.id)).mappings()]
