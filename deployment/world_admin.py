@@ -51,6 +51,50 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+    if kind=="review_snapshot":
+        validate_fields(step,{"kind"})
+        from server import world_bank as bank
+        cs=[dict(x) for x in c.execute(select(w.countries).where(w.countries.c.season_id==sid).order_by(w.countries.c.id)).mappings()]
+        for co in cs:log({"review_country":country_public(co)|{"occupied":bool(co["player_id"]),"owner_country":co["player_id"]==uid}})
+        for r in c.execute(select(w.requests).where(w.requests.c.season_id==sid,w.requests.c.status.in_(("submitted","needs_revision","approved","in_progress"))).order_by(w.requests.c.id)).mappings():
+            log({"review_request":{k:r[k] for k in ("id","country_id","title","body","kind","status","revision","comment","effects")}})
+        for r in c.execute(select(bank.loans).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(("submitted","active","overdue")))).mappings():
+            log({"review_loan":{k:r[k] for k in ("id","country_id","product","principal","outstanding","rate","term","status","purpose","comment")}})
+        fund=c.execute(select(bank.funds).where(bank.funds.c.id==sid)).mappings().first()
+        log({"review_complete":True,"reserve":fund["cash"] if fund else None})
+        return {"inspected":True}
+    if kind=="bank_review_checked":
+        validate_fields(step,{"kind","id","country","principal","product","term","purpose","approve","comment"})
+        from server import world_bank as bank
+        l=w.row(c,bank.loans,w.integer(step.get("id"),"кредит",1))
+        co=w.row(c,w.countries,l["country_id"])
+        if l["season_id"]!=sid or co["name"]!=step.get("country") or l["status"]!="submitted" or any(l[k]!=step.get(k) for k in ("principal","product","term","purpose")):w.fail("Кредитная заявка изменилась",409)
+        audit_action(c,uid,key,"bank_review",{k:step[k] for k in ("id","approve","comment")})
+        return {"loan_id":l["id"],"status":w.row(c,bank.loans,l["id"])["status"],"country":country_public(w.row(c,w.countries,co["id"]))}
+    if kind=="positive_event_20261204":
+        validate_fields(step,{"kind"})
+        from sqlalchemy import Table, MetaData
+        # Select uniformly from live, assigned, non-frozen countries, excluding the organizer's own country.
+        eligible=[dict(r) for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid,w.countries.c.player_id.is_not(None),w.countries.c.player_id!=uid,w.countries.c.frozen==0).order_by(w.countries.c.id)).mappings()]
+        if not eligible:w.fail("Нет доступных занятых стран")
+        # A persisted command UUID determines the draw; retry cannot reroll.
+        co=eligible[int.from_bytes(hashlib.sha256(key.bytes+b"positive-event").digest(),"big")%len(eligible)]
+        bonus=700
+        before=co["budget"]
+        old=json.loads(co["indicators"])
+        updated=delta_indicators(co,{"экономика":2})
+        w.money(c,co,bonus,"Положительное событие: дополнительная экспортная выручка",str(key),uid)
+        c.execute(w.countries.update().where(w.countries.c.id==co["id"]).values(indicators=w.pack({**old,**updated})))
+        change=next(iter(updated.values()))-next(old[k] for k in updated)
+        body=(f"🎉 ПОЛОЖИТЕЛЬНОЕ СОБЫТИЕ | NYAN WORLD\nСтрана: {co['name']}\n\n"
+              "Отечественные предприятия получили неожиданный крупный заказ от иностранных покупателей. Рост экспортной выручки обеспечил дополнительные налоговые поступления в государственный бюджет.\n\n"
+              f"Бонус: +{bonus} GC\nЭкономика: +{change} п.\nКазна: {before} → {co['budget']} GC\n\n"
+              "Событие выбрано случайным образом.\nС уважением, администрация NYAN WORLD.")
+        w.notify(c,co["player_id"],body,mirror=False)
+        w.notify(c,uid,"Копия организатору\n"+body,mirror=False)
+        result={"country":co["name"],"eligible":len(eligible),"bonus":bonus,"before":before,"after":co["budget"],"economy_before":next(old[k] for k in updated),"economy_after":next(iter(updated.values()))}
+        c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind="positive_event",payload=w.pack(result),created_at=w.now()))
+        return {"event":result}
     if kind=="daily_settle_20261204":
         validate_fields(step,{"kind"})
         from deployment import world_daily
