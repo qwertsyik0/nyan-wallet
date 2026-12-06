@@ -172,6 +172,26 @@ def run_step(c,sid,uid,key,step):
         validate_fields(step,{"kind"})
         from deployment import world_daily
         return world_daily.settle(c,sid,uid,key)
+    if kind=="broadcast_inactivity_20261206":
+        validate_fields(step,{"kind","body"})
+        from sqlalchemy import Table, MetaData, func
+        body=w.string(step.get("body"),"текст рассылки",1600)
+        if body!="ВНИМАНИЕ! ОБЯЗАТЕЛЬНОЕ ПРЕДУПРЕЖДЕНИЕ | NYAN WORLD\n\nНапоминаем: отсутствие активности в течение 72 часов без предварительного предупреждения администрации является основанием для исключения из NYAN WORLD и освобождения занимаемого государства.\n\nЕсли вы не можете участвовать в игре, заранее уведомите администрацию. Игнорирование данного требования недопустимо.\n\nС уважением, администрация NYAN WORLD.":w.fail("Текст не соответствует предупреждению")
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        recipients={uid}
+        for column in (core.User.telegram_id,w.countries.c.player_id,w.requests.c.author_id,w.notices.c.user_id,out.c.chat_id):
+            recipients.update(int(v) for v in c.execute(select(column).distinct()).scalars() if v is not None and int(v)>0)
+        prefix="world-broadcast:inactivity-20261206:"
+        queued=0
+        for copy in (1,2):
+            for recipient in sorted(recipients):
+                source=prefix+str(copy)+":"+str(recipient)
+                if c.execute(select(out.c.id).where(out.c.source_key==source)).first():continue
+                c.execute(out.insert().values(source_key=source,chat_id=recipient,body=body,state="pending",attempts=0,created_at=w.now()))
+                w.notify(c,recipient,body,telegram=False,mirror=False)
+                queued+=1
+        counts=dict(c.execute(select(out.c.state,func.count()).where(out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
+        return {"campaign":"inactivity-20261206","recipients":len(recipients),"copies":2,"newly_queued":queued,"states":counts}
     if kind=="broadcast_bank_launch":
         validate_fields(step,{"kind","body"})
         from sqlalchemy import Table, MetaData, func
