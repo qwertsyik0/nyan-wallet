@@ -204,6 +204,11 @@ def send_one():
     if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
         country=next((line[8:] for line in body.splitlines() if line.startswith("Страна: ")),"?")
         print("WORLD_PERIOD_DELIVERY "+json.dumps({"id":item["id"],"country":country,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
+    if body.startswith("NYAN WORLD") and "ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD" in body or body.startswith("ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD"):
+        from sqlalchemy import func
+        with engine.connect() as c:
+            counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.body.contains("ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD")).group_by(outbox.c.state)).all())
+        print("WORLD_GRANT_DELIVERY "+json.dumps({"states":counts,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
     if item["source_key"].startswith("world-broadcast:inactivity-20261206:"):
         from sqlalchemy import func
         prefix="world-broadcast:inactivity-20261206:"
