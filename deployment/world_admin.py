@@ -200,6 +200,26 @@ def run_step(c,sid,uid,key,step):
         out={"campaign":"universal_grant_20261206","countries":results,"count":len(results),"amount":amount,"total":amount*len(results),"bank_reserve":reserve,"notices":len(results)+1}
         c.execute(w.audit.insert().values(operation_id=campaign_key,actor_id=uid,kind="universal_grant",payload=w.pack(out),created_at=w.now()))
         return out
+    if kind=="shop_world_promo_20261206":
+        validate_fields(step,{"kind"})
+        from deployment.world_runtime import telegram
+        from sqlalchemy import Table, MetaData
+        me=telegram("getMe",{})
+        if me.get("username","").lower()!="nyanworld_bot":w.fail("Неверный бот")
+        if not me.get("has_main_web_app"):w.fail("У @NyanWorld_bot не настроен Main Mini App в BotFather. Пост не отправлен.")
+        chat=telegram("getChat",{"chat_id":"@NyanShoping"})
+        if chat.get("type")!="channel" or chat.get("username","").lower()!="nyanshoping":w.fail("Не подтверждён канал Нян Шопа")
+        member=telegram("getChatMember",{"chat_id":chat["id"],"user_id":me["id"]})
+        if member.get("status")!="creator" and not (member.get("status")=="administrator" and member.get("can_post_messages")):w.fail("Бот не имеет права публиковать в канале")
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        source="world-channel:shop-promo-20261206"
+        prior=c.execute(select(out.c.state).where(out.c.source_key==source)).scalar_one_or_none()
+        if prior:return {"channel":"@NyanShoping","state":prior,"already_queued":True}
+        url="https://t.me/NyanWorld_bot?startapp"
+        body="няник решил немного поиграть в мировую политику, а теперь приглашает и тебя!\n\nвыбирай государство, развивай экономику, заводи союзников, участвуй в переговорах и стань влиятельным мировым лидером. всё это прямо в telegram и совершенно бесплатно!"
+        rich="NYAN_TG_RICH_V1:"+w.pack({"text":body,"buttons":[{"text":"🌐 стать главой государства","url":url}]})
+        c.execute(out.insert().values(source_key=source,chat_id=chat["id"],body=rich,state="pending",attempts=0,created_at=w.now()))
+        return {"channel":"@NyanShoping","state":"pending","mini_app":url,"main_app_confirmed":True}
     if kind=="broadcast_inactivity_20261206":
         validate_fields(step,{"kind","body"})
         from sqlalchemy import Table, MetaData, func
