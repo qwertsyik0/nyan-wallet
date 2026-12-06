@@ -172,6 +172,34 @@ def run_step(c,sid,uid,key,step):
         validate_fields(step,{"kind"})
         from deployment import world_daily
         return world_daily.settle(c,sid,uid,key)
+    if kind=="universal_grant_20261206":
+        validate_fields(step,{"kind"})
+        from server import world_bank as bank
+        campaign=UUID("dfa91bfa-8968-4cb0-9cfc-1b0567bd2e7a")
+        campaign_key=str(uuid5(campaign,str(sid)))
+        prior=c.execute(select(w.audit.c.id).where(w.audit.c.operation_id==campaign_key)).first()
+        if prior:w.fail("Грант за 06.12.2026 уже начислен в этом сезоне",409)
+        eligible=[dict(r) for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid,w.countries.c.player_id.is_not(None),w.countries.c.frozen==0).order_by(w.countries.c.id)).mappings()]
+        if not eligible:w.fail("Нет доступных занятых стран")
+        amount=3000
+        reserve=c.execute(select(bank.funds.c.cash).where(bank.funds.c.id==sid)).scalar_one()
+        results=[]
+        for co in eligible:
+            before=co["budget"]
+            w.money(c,co,amount,"Государственный грант администрации NYAN WORLD | 06.12.2026",str(uuid5(campaign,str(sid)+":"+str(co["id"]))),uid)
+            body=(f"ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD\n\n"
+                  f"Государство: {co['name']}\n"
+                  f"В рамках программы поддержки государств вам выделен безвозмездный грант в размере {amount} GC.\n\n"
+                  f"Казна: {before} → {co['budget']} GC.\n\n"
+                  "Используйте средства для развития государства, реализации проектов и укрепления экономики. Возврат средств не требуется.\n\n"
+                  "С уважением, администрация NYAN WORLD.")
+            w.notify(c,co["player_id"],body,mirror=False)
+            results.append({"country":co["name"],"before":before,"after":co["budget"]})
+        summary=f"ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD\nСводка организатору\n\nГосударств: {len(results)}\nОбщая сумма: {amount*len(results)} GC\n\n"+"\n".join(f"{r['country']}: {r['before']} → {r['after']} GC" for r in results)
+        w.notify(c,uid,summary,mirror=False)
+        out={"campaign":"universal_grant_20261206","countries":results,"count":len(results),"amount":amount,"total":amount*len(results),"bank_reserve":reserve,"notices":len(results)+1}
+        c.execute(w.audit.insert().values(operation_id=campaign_key,actor_id=uid,kind="universal_grant",payload=w.pack(out),created_at=w.now()))
+        return out
     if kind=="broadcast_inactivity_20261206":
         validate_fields(step,{"kind","body"})
         from sqlalchemy import Table, MetaData, func
