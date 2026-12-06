@@ -198,7 +198,7 @@ def send_one():
             from html import escape
             data["text"]="\n".join("<b>"+escape(line)+"</b>" if line.startswith("Совет советника:") else escape(line) for line in body.split("\n"))
             data["parse_mode"]="HTML"
-        telegram("sendMessage",data);state="sent"
+        result=telegram("sendMessage",data);state="sent"
     except Exception:state="failed"
     with engine.begin() as c:c.execute(outbox.update().where(outbox.c.id==item["id"]).values(state=state))
     if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
@@ -209,6 +209,9 @@ def send_one():
         with engine.connect() as c:
             counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.body.contains("ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD")).group_by(outbox.c.state)).all())
         print("WORLD_GRANT_DELIVERY "+json.dumps({"states":counts,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
+    if item["source_key"]=="world-channel:shop-promo-20261206":
+        message_id=result.get("message_id") if state=="sent" else None
+        print("WORLD_SHOP_PROMO "+json.dumps({"state":state,"message_id":message_id,"url":f"https://t.me/NyanShoping/{message_id}" if message_id else None},ensure_ascii=False),flush=True)
     if item["source_key"].startswith("world-broadcast:inactivity-20261206:"):
         from sqlalchemy import func
         prefix="world-broadcast:inactivity-20261206:"
