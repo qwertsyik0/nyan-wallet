@@ -35,7 +35,8 @@ function render(){
  for(const p of catalog?.items||[]){
   if(filter!=="all"&&p.kind!==filter)continue;
   const card=node("article",undefined,"product");card.append(node("small",labels[p.kind]),node("h2",p.title),node("div",headline(p),"value"),node("p",description(p)));
-  const unavailable=availability(p);const b=button(unavailable||money(p.price)+" ЛК · получить",()=>openOffer(p));b.disabled=Boolean(unavailable);card.append(b,node("span",p.remaining===null?"Личный код на 5 суток":"Доступно кодов: "+p.remaining,"remaining"));$("products").append(card);
+  card.append(node("span",money(p.price)+" ЛК за код","lk-cost"));
+  const unavailable=availability(p);const b=button(unavailable||"Получить код",()=>openOffer(p));b.disabled=Boolean(unavailable);card.append(b,node("span",p.remaining===null?"Личный код на 5 суток":"Доступно кодов: "+p.remaining,"remaining"));$("products").append(card);
  }
  $("balance").textContent=me?.balance==null?"— ЛК":money(me.balance)+" ЛК";
  $("codes-count").textContent=me?.vouchers?.length||0;

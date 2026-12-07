@@ -3,3 +3,5 @@
 @media(min-width:500px){.hero{min-height:310px}.hero-copy{padding:32px}.mascots{inset:12px -4px -15px 44%}h1{font-size:57px}.hero p{font-size:14px}.product{padding:20px}.value{font-size:36px}}
 @media(max-width:350px){.shop{padding-left:12px;padding-right:12px}.hero-copy{padding:22px 18px}.mascots{left:47%;right:-23px}.hero{min-height:265px}h1{font-size:37px}.hero p{font-size:12px}.product{padding:14px 12px}.product h2{font-size:14px}.value{font-size:28px}.views{gap:15px}.views button{font-size:12px}.code{font-size:23px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+.lk-cost{display:block;color:var(--ink);font-size:12px;font-weight:650;margin-bottom:9px}
