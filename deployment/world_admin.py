@@ -388,6 +388,18 @@ def run_step(c,sid,uid,key,step):
             w.fail("Заявка изменилась",409)
         audit_action(c,uid,key,"apply",{"id":r["id"]})
         return {"request_id":r["id"],"status":w.row(c,w.requests,r["id"])["status"],"country":country_public(w.row(c,w.countries,co["id"]))}
+    if kind=="release_country":
+        validate_fields(step,{"kind","country_id","country","reason"})
+        co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
+        if co["season_id"]!=sid or co["name"]!=step.get("country"):w.fail("Страна изменилась",409)
+        player=co["player_id"]
+        if not player or player==uid:w.fail("Некорректное освобождение страны")
+        reason=w.string(step.get("reason"),"причина",1000)
+        data={k:co[k] for k in ("id","season_id","name","leader","player_id","income","expense","debt","frozen","notes")}
+        data.update(player_id=None,leader="",indicators=json.loads(co["indicators"]))
+        audit_action(c,uid,key,"country",data)
+        w.notify(c,player,f"NYAN WORLD. Вы освобождены от управления страной {co['name']}. Причина: {reason}.")
+        return {"kind":"release_country","reason":reason,"country":country_public(w.row(c,w.countries,co["id"])),"occupied":False}
     if kind in {"budget","country_metrics","notify"}:
         validate_fields(step,{"kind","country_id","country","delta","reason","income_delta","expense_delta","debt_delta","indicators","body"})
         co=w.row(c,w.countries,w.integer(step.get("country_id"),"страна",1))
