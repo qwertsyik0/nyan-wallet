@@ -1,0 +1,18 @@
+name: New Beginning shop checks
+on:
+  push:
+    paths: ['server/final_lavka.py', 'final-lavka*', 'tools/install_final_lavka.py', 'tests/test_final_lavka.py', 'tests/test_install_final_lavka.py']
+  pull_request:
+    paths: ['server/final_lavka.py', 'final-lavka*', 'tools/install_final_lavka.py', 'tests/test_final_lavka.py', 'tests/test_install_final_lavka.py']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install fastapi==0.116.1 SQLAlchemy==2.0.43 httpx==0.28.1
+      - run: python tests/test_final_lavka.py
+      - run: python tests/test_install_final_lavka.py
+      - run: node --check final-lavka.js && node --check final-lavka-entry.js
