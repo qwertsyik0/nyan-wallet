@@ -11,8 +11,9 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-REF = "c839ec68ce5a1633418caec8f04654e6badd1e25"
-FILES = {'server/final_lavka.py': '6ca6593de83fabae7efb2d3b0e7ffee09e40b53344c38f169d6d6e23c09920a7', 'final-lavka.html': '7c26068499eec7ff38b2de00d5adbfab7a7cb5c0eae7683a40fd4132e9c8a201', 'final-lavka.css': '0b6c1b23d54861488eee47fea448577d1eec009ee37aeead16e5bd3226bd2242', 'final-lavka.js': '4e1b21f9dab9466da7bfd0f1c691270ce2a5d7e4b6c9567caffd5bd25cfc8ec7', 'final-lavka-entry.js': 'a7b7464196c2f3915e95440fd15beb8ff52217b281a3f2ce89093f40c989d10b', 'final-lavka-preview.json': '3a6fe60f3264bc999ae43a1b8921a00d440d07f3c030ed5257e47eac67d7a494', 'assets/nyan-future-vote/bear.png': '00eac6e92cbee87543a3229d295f4d497373e412e4c71ae3e835e7c3502e7ba2', 'assets/nyan-future-vote/nyanik.png': '5ce27397022c6a68f357de711ea966869852b62f59ad6213473d15804eea0e7c'}
+REF = "e7091ee02eca6a59b66ca41a27295d3914f62bf0"
+FILES = {'server/final_lavka.py': '6ca6593de83fabae7efb2d3b0e7ffee09e40b53344c38f169d6d6e23c09920a7', 'final-lavka.html': 'fa5f24b8e67de1539d09e6d6386ef0b97d24264a39a64bc4316ae4da167ab828', 'final-lavka.css': '0b6c1b23d54861488eee47fea448577d1eec009ee37aeead16e5bd3226bd2242', 'final-lavka.js': 'a3e10b512bde950bfab7bfa238dd193788eab1112d2d8d5da26e51fb87afaccb', 'final-lavka-entry.js': '81bea7aa478350e32db283ed6fb2d1d5ad1652508cf3ce3cb2ee0f10f02ad6c7', 'final-lavka-preview.json': '3a6fe60f3264bc999ae43a1b8921a00d440d07f3c030ed5257e47eac67d7a494', 'assets/nyan-future-vote/bear.png': '00eac6e92cbee87543a3229d295f4d497373e412e4c71ae3e835e7c3502e7ba2', 'assets/nyan-future-vote/nyanik.png': '5ce27397022c6a68f357de711ea966869852b62f59ad6213473d15804eea0e7c'}
+PREVIOUS_SHA256 = {'server/final_lavka.py': '6ca6593de83fabae7efb2d3b0e7ffee09e40b53344c38f169d6d6e23c09920a7', 'final-lavka.html': '7c26068499eec7ff38b2de00d5adbfab7a7cb5c0eae7683a40fd4132e9c8a201', 'final-lavka.css': '0b6c1b23d54861488eee47fea448577d1eec009ee37aeead16e5bd3226bd2242', 'final-lavka.js': '4e1b21f9dab9466da7bfd0f1c691270ce2a5d7e4b6c9567caffd5bd25cfc8ec7', 'final-lavka-entry.js': 'a7b7464196c2f3915e95440fd15beb8ff52217b281a3f2ce89093f40c989d10b', 'final-lavka-preview.json': '3a6fe60f3264bc999ae43a1b8921a00d440d07f3c030ed5257e47eac67d7a494', 'assets/nyan-future-vote/bear.png': '00eac6e92cbee87543a3229d295f4d497373e412e4c71ae3e835e7c3502e7ba2', 'assets/nyan-future-vote/nyanik.png': '5ce27397022c6a68f357de711ea966869852b62f59ad6213473d15804eea0e7c'}
 SERVICE = "nyan-wallet"
 MARKER = "# NYAN_FINAL_LAVKA_V1"
 BLOCK = '''
@@ -21,7 +22,7 @@ from .final_lavka import register_final_lavka as _register_final_lavka
 if __import__("os").environ.get("NYAN_RESTORE_SCHEMA_ONLY") != "1":
     _register_final_lavka(backend_app.app)
 '''
-SCRIPT = '<script src="./final-lavka-entry.js?v=2"></script>'
+SCRIPT = '<script src="./final-lavka-entry.js?v=3"></script>'
 
 
 def command(*args,check=True):
@@ -41,7 +42,7 @@ def patch_init(source):
 
 def patch_index(source):
     if "final-lavka-entry.js" in source:
-        return source
+        return source.replace("final-lavka-entry.js?v=1\"", "final-lavka-entry.js?v=3\"").replace("final-lavka-entry.js?v=2\"", "final-lavka-entry.js?v=3\"")
     if "</body>" not in source:
         raise RuntimeError("Cannot locate HTML entry point")
     return source.replace("</body>",SCRIPT+"\n</body>",1)
@@ -97,7 +98,7 @@ def install(root,payloads,apply):
             raise RuntimeError("Refusing symlinked release path")
         if name.startswith("assets/") and target.exists():
             continue
-        if target.exists() and target.read_bytes()!=data:
+        if target.exists() and target.read_bytes()!=data and hashlib.sha256(target.read_bytes()).hexdigest()!=PREVIOUS_SHA256.get(name):
             raise RuntimeError("A shop file was edited locally; refusing overwrite: "+name)
         changes[target]=data
     before={path:path.read_bytes() if path.exists() else None for path in changes}
