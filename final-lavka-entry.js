@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const tg=window.Telegram?.WebApp,params=new URLSearchParams(location.search),hash=new URLSearchParams(location.hash.slice(1));
 const start=tg?.initDataUnsafe?.start_param||params.get("startapp")||params.get("tgWebAppStartParam")||hash.get("tgWebAppStartParam");
-if(start==="final_lavka"){const target=new URL("./final-lavka.html",location.href);target.search=location.search;target.hash=location.hash;location.replace(target.href);return}
+if(start==="final_lavka"&&params.get("final_lavka_home")!=="1"){const target=new URL("./final-lavka.html",location.href);target.search=location.search;target.hash=location.hash;location.replace(target.href);return}
 const host=document.getElementById("wallet-view");if(!host||document.getElementById("final-lavka-open"))return;
 const a=document.createElement("a");a.id="final-lavka-open";a.href="./final-lavka.html";
 const url=new URL(a.href);url.search=location.search;url.hash=location.hash;a.href=url.href;

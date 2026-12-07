@@ -103,7 +103,7 @@ async function load(){
 }
 for(const name of ["catalog","codes","manage"])$(name+"-tab").onclick=()=>showView(name);
 for(const b of document.querySelectorAll("[data-filter]"))b.onclick=()=>{filter=b.dataset.filter;for(const x of document.querySelectorAll("[data-filter]")){const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active))}render()};
-for(const link of [$("back")]){const u=new URL(link.href);u.search=location.search;u.hash=location.hash;link.href=u.href}
+for(const link of [$("back")]){const u=new URL(link.href);u.search=location.search;u.searchParams.delete("preview");u.searchParams.delete("startapp");u.searchParams.delete("tgWebAppStartParam");u.searchParams.set("final_lavka_home","1");u.hash=location.hash;link.href=u.href}
 setInterval(()=>{if(!$("codes-view").hidden)renderVouchers()},30000);
 load();
 })();
