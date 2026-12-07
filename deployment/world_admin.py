@@ -168,6 +168,85 @@ def run_step(c,sid,uid,key,step):
         result={"country":co["name"],"eligible":len(eligible),"bonus":bonus,"before":before,"after":co["budget"],"economy_before":next(old[k] for k in updated),"economy_after":next(iter(updated.values()))}
         c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind="positive_event",payload=w.pack(result),created_at=w.now()))
         return {"event":result}
+    if kind=="daily_settle_20261205_07":
+        validate_fields(step,{"kind"})
+        from uuid import NAMESPACE_URL
+        from deployment.world_periods import NAMES,ADVICE
+        from server import world_bank as bank
+        days=("05.12.2026","06.12.2026","07.12.2026")
+        period="Расчётный период 04.12.2026 — 07.12.2026"
+        prefix="Суточный расчётный период · "
+        batch=str(uuid5(NAMESPACE_URL,f"nyan-world:daily-period:2026-12-04:2026-12-07:{sid}"))
+        if sid!=1 or c.execute(select(w.audit.c.id).where(w.audit.c.operation_id==batch)).first():w.fail("Неверный сезон или повторный расчёт")
+        cs=[dict(x) for x in c.execute(select(w.countries).where(w.countries.c.season_id==sid).order_by(w.countries.c.id).with_for_update()).mappings()]
+        if {r["id"]:r["name"] for r in cs}!=dict(enumerate(NAMES,1)):w.fail("Состав стран изменился")
+        prior=c.execute(select(w.ledger).where(w.ledger.c.season_id==sid,w.ledger.c.reason==prefix+"04.12.2026")).mappings().all()
+        if len(prior)!=len(cs) or {r["country_id"] for r in prior}!={r["id"] for r in cs}:w.fail("Расчёт 4 декабря не подтверждён для всех стран")
+        old={r["country_id"]:r for r in prior}
+        for r in prior:
+            if r["reversal_of"] is not None or c.execute(select(w.ledger.c.id).where(w.ledger.c.reversal_of==r["id"])).first():w.fail("Предыдущий расчёт исправлен")
+        cutoff=max(r["created_at"] for r in prior)
+        for a in c.execute(select(w.audit).where(w.audit.c.kind.in_(("cycle","cycle_batch","period_batch")),w.audit.c.created_at>=cutoff)).mappings():
+            d=json.loads(a["payload"])
+            if a["kind"]=="cycle" and d.get("period_date")=="04.12.2026":continue
+            if a["kind"]=="cycle_batch" and d.get("days")==["04.12.2026"]:continue
+            w.fail("Обнаружен другой расчёт после 4 декабря")
+        if c.execute(select(w.ledger.c.id).where(w.ledger.c.season_id==sid,w.ledger.c.reason.in_([prefix+d for d in days]))).first():w.fail("Повторный расчёт")
+        if c.execute(select(w.assets.c.id).where(w.assets.c.season_id==sid)).first():w.fail("Нужна отдельная историческая сверка активов")
+        if c.execute(select(bank.loans.c.id).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(bank.OPEN))).first():w.fail("Нужна отдельная историческая сверка кредитов")
+        # Historical day-end rates verified from the 4 Dec report and subsequent committed decisions.
+        base={1:(2700,1750),2:(2400,2250),3:(2300,2775),4:(1950,1450),5:(2050,1600),6:(1800,1450),7:(1500,1150),8:(1100,950),9:(1250,1200),10:(1100,850),11:(1400,1050),12:(2150,1650),13:(1800,1450),14:(800,650),15:(1300,1000),16:(1500,1200),17:(1000,800),18:(1550,1550),19:(2050,1950),20:(1700,1350),21:(850,650),22:(1350,1150),23:(950,750),24:(2050,1700),25:(1000,800)}
+        d5=base|{4:(2150,1550),9:(1200,1250),18:(1350,1650),19:(2250,2025)}
+        d6=d5|{12:(2300,1700),18:(1050,2100)}
+        d7=d6|{4:(2450,1750),18:(1250,1850),19:(2400,2100)}
+        rates=(d5,d6,d7)
+        for co in cs:
+            cid=co["id"]
+            if (co["income"],co["expense"])!=d7[cid]:w.fail("Изменились ставки: "+co["name"])
+            balance=co["budget"]
+            for table in rates:
+                inc,exp=table[cid];balance+=inc-exp
+                if balance<0:w.fail("Недостаточно средств: "+co["name"])
+        report=[];notices=0
+        fmt=lambda v:format(v,",d").replace(","," ")
+        signed=lambda v:format(v,"+,d").replace(","," ")
+        for co in cs:
+            cid=co["id"];before=co["budget"];opening=old[cid]["balance_after"]
+            entries=[];total_income=total_expense=total_payment=0
+            for day,table in zip(days,rates):
+                inc,exp=table[cid]
+                op=str(uuid5(NAMESPACE_URL,f"nyan-world:daily-period:{sid}:{day}:{cid}"))
+                if c.execute(select(w.audit.c.id).where(w.audit.c.operation_id==op)).first():w.fail("Повторный расчёт")
+                ai,ae,events=w.asset_cycle(c,co,op)
+                inc+=ai;exp+=ae;delta=inc-exp
+                w.money(c,co,delta,prefix+day,op,uid)
+                pre_bank=co["budget"];bank.cycle(c,co,op,uid);payment=pre_bank-co["budget"]
+                c.execute(w.audit.insert().values(operation_id=op,actor_id=uid,kind="cycle",payload=w.pack({"country_id":cid,"reason":prefix+day,"income":inc,"expense":exp,"delta":delta,"bank_payment":payment,"period_date":day}),created_at=w.now()))
+                entries.append({"date":day,"income":inc,"expense":exp,"delta":delta,"bank_payment":payment,"balance_after":co["budget"]})
+                total_income+=inc;total_expense+=exp;total_payment+=payment
+            saldo=total_income-total_expense;net=saldo-total_payment
+            current=co["income"]-co["expense"]
+            advice=ADVICE[cid-1]
+            if current<0:advice=f"Сократите постоянные расходы и нарастите доход: текущий дефицит {abs(current)} GC за сутки. Сохраняйте резерв."
+            elif co["budget"]<2*co["expense"]:advice="Сохраните резерв на обязательные расходы и отложите крупные инвестиции."
+            if cid==18:advice="Сначала завершите восстановление электроснабжения и дорог. Текущий дефицит 600 GC за сутки; необходима экономия или международная помощь."
+            if co["debt"]:advice+=" Учитывайте график банковских платежей."
+            daily="\n".join(f"{e['date']}: доход +{fmt(e['income'])}, расход −{fmt(e['expense'])}, сальдо {signed(e['delta'])} GC" for e in entries)
+            msg=(f"ФИНАНСОВЫЙ ОТЧЁТ\n{period}\nСтрана: {co['name']}\n\n"
+                 f"Доход за 3 суток: +{fmt(total_income)} GC\nРасход за 3 суток: −{fmt(total_expense)} GC\n"
+                 f"Операционное сальдо: {signed(saldo)} GC\nБанковские платежи: −{fmt(total_payment)} GC\nИтог периода: {signed(net)} GC\n\n"
+                 f"По дням:\n{daily}\n\n"
+                 f"Казна после прошлого расчёта: {fmt(opening)} GC\nПрочие операции до начисления: {signed(before-opening)} GC\n"
+                 f"Казна до начисления: {fmt(before)} GC\nТекущая казна: {fmt(co['budget'])} GC\n"
+                 f"Текущий доход/расход за сутки: {fmt(co['income'])} / {fmt(co['expense'])} GC\nГосударственный долг: {fmt(co['debt'])} GC\n\n"
+                 f"Совет советника: {advice}\n\nСтавки за каждый день учтены отдельно. Разовые операции не повторялись.\n\nС уважением, администрация NYAN WORLD.")
+            player=co["player_id"]
+            w.notify(c,player or uid,msg,mirror=False);notices+=1
+            if player and player!=uid:
+                w.notify(c,uid,"Копия отчёта организатору\n"+msg,mirror=False);notices+=1
+            report.append({"country_id":cid,"country":co["name"],"opening":opening,"before":before,"income":total_income,"expense":total_expense,"delta":saldo,"bank_payment":total_payment,"net":net,"after":co["budget"],"debt":co["debt"],"entries":entries,"advice":advice})
+        c.execute(w.audit.insert().values(operation_id=batch,actor_id=uid,kind="cycle_batch",payload=w.pack({"season_id":sid,"from":"2026-12-04","to":"2026-12-07","days":list(days),"report":report}),created_at=w.now()))
+        return {"period":period,"countries":len(report),"notices":notices,"report":[{k:v for k,v in x.items() if k not in ("entries","advice")} for x in report],"total_income":sum(x["income"] for x in report),"total_expense":sum(x["expense"] for x in report),"total_before":sum(x["before"] for x in report),"total_after":sum(x["after"] for x in report)}
     if kind=="daily_settle_20261204":
         validate_fields(step,{"kind"})
         from deployment import world_daily
