@@ -17,3 +17,4 @@ jobs:
       - run: python tests/test_install_final_lavka.py
       - run: node --check final-lavka.js && node --check final-lavka-entry.js
       - run: node tests/test_final_lavka_entry.cjs
+      - run: node tests/test_final_lavka_fetch.cjs

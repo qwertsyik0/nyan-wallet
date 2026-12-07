@@ -2,7 +2,10 @@
 "use strict";
 const tg=window.Telegram?.WebApp, $=id=>document.getElementById(id);
 const PREVIEW=new URLSearchParams(location.search).get("preview")==="1";
-const API=location.hostname==="qwertsyik0.github.io"?"https://nyan-wallet-qwert.duckdns.org":location.origin;
+const ROOT_APIS=["https://nyan-wallet-qwert.duckdns.org","https://nyan-wallet-153-76-175-145.sslip.io"];
+const API_BASES=location.hostname==="qwertsyik0.github.io"||ROOT_APIS.includes(location.origin)?ROOT_APIS:[location.origin];
+let API=API_BASES[0];
+try{const saved=sessionStorage.getItem("final-lavka-api");if(API_BASES.includes(saved))API=saved}catch(_){}
 const labels={price:"Спеццена",year:"Аккаунт по годам",discount:"Скидка",gift:"Подарок"};
 const dialog=$("buy-dialog");let catalog=null,me=null,filter="all",selected=null,buying=false,loadId=0;
 const pending=new Map();let clockOffset=0;
@@ -16,16 +19,26 @@ function requestKey(sku){let key=pending.get(sku);try{key=key||localStorage.getI
 function forgetKey(sku){pending.delete(sku);try{localStorage.removeItem("final-lavka-request:"+sku)}catch(_){}}
 async function api(path,body,publicRead=false){
  if(!publicRead&&!tg?.initData)throw Error("Открой лавку внутри Telegram через Nyan Wallet");
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
- try{
-  const headers={Accept:"application/json"};if(tg?.initData)headers["X-Telegram-Init-Data"]=tg.initData;
-  if(body!==undefined)headers["Content-Type"]="application/json";
-  const r=await fetch(API+"/api/final-lavka"+path,{method:body===undefined?"GET":"POST",headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:ctrl.signal});
-  let data;try{data=await r.json()}catch(_){throw Error("Сервер вернул неполный ответ. Попробуй обновить страницу.")}
-  if(!r.ok){const e=Error(typeof data.detail==="string"?data.detail:"Лавка пока недоступна");e.http=r.status;throw e}
-  return data;
- }catch(e){if(e.name==="AbortError")throw Error("Ответ задержался. Повтори попытку: повторного списания не будет.");throw e}finally{clearTimeout(timer)}
+ const targets=body===undefined?[API,...API_BASES.filter(base=>base!==API)]:[API];let last;
+ for(const base of targets){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),body===undefined?8000:25000);
+  try{
+   const headers={Accept:"application/json"};if(tg?.initData)headers["X-Telegram-Init-Data"]=tg.initData;
+   if(body!==undefined)headers["Content-Type"]="application/json";
+   const r=await fetch(base+"/api/final-lavka"+path,{method:body===undefined?"GET":"POST",headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:ctrl.signal});
+   let data;try{data=await r.json()}catch(_){throw Error("Сервер вернул неполный ответ")}
+   if(!r.ok){const e=Error(typeof data.detail==="string"?data.detail:"Лавка пока недоступна");e.http=r.status;throw e}
+   if(body===undefined){API=base;try{sessionStorage.setItem("final-lavka-api",base)}catch(_){}}
+   return data;
+  }catch(e){
+   last=e;
+   if(body!==undefined||e.http&&e.http<500)break;
+  }finally{clearTimeout(timer)}
+ }
+ if(last?.name==="AbortError"||last instanceof TypeError)throw Error(body===undefined?"Telegram не может связаться с сервером. Попробуй другую сеть или VPN и открой ссылку заново.":"Ответ о покупке не получен. Проверь «Мои коды» или повтори попытку — вторично лапкоины не спишутся.");
+ throw last||Error("Нет соединения с сервером");
 }
+
 function description(p){return p.kind==="gift"?"К покупке аккаунта от "+money(p.minimum_rub)+" ₽":p.kind==="discount"?"На обычную цену одного аккаунта":"Покупка аккаунта по специальной цене"}
 function headline(p){return p.kind==="discount"?"−"+p.percent+"%":p.kind==="gift"?"В подарок":money(p.offer_rub)+" ₽"}
 function owned(sku){return me?.vouchers?.some(v=>v.offer.sku===sku)}
@@ -99,7 +112,12 @@ $("redeem-form").onsubmit=async e=>{
 };
 async function load(){
  const generation=++loadId;
- try{const [goods,profile]=await Promise.all([PREVIEW?fetch("./final-lavka-preview.json").then(r=>r.json()):api("/catalog",undefined,true),!PREVIEW&&tg?.initData?api("/me"):Promise.resolve(null)]);if(generation!==loadId)return;catalog=goods;me=profile;clockOffset=profile?.server_now?Date.parse(profile.server_now)-Date.now():0;render();notice(PREVIEW?"Предпросмотр лавки. Здесь ничего не списывается.":catalog.opened?"":"Лавка готовится к открытию. Промокоды уже полученных покупок остаются доступными.")}catch(e){if(generation===loadId)notice("Не удалось загрузить лавку. "+e.message,true)}
+ try{
+  const goods=PREVIEW?await fetch("./final-lavka-preview.json").then(r=>r.json()):await api("/catalog",undefined,true);
+  if(generation!==loadId)return;catalog=goods;me=null;render();
+  if(!PREVIEW&&tg?.initData){notice("Проверяем Telegram…");try{const profile=await api("/me");if(generation!==loadId)return;me=profile;clockOffset=Date.parse(profile.server_now)-Date.now();render()}catch(e){notice("Каталог открыт, но личный кабинет пока недоступен. "+e.message,true);return}}
+  notice(PREVIEW?"Предпросмотр лавки. Здесь ничего не списывается.":catalog.opened?"":"Лавка готовится к открытию. Промокоды уже полученных покупок остаются доступными.");
+ }catch(e){if(generation===loadId)notice("Не удалось загрузить лавку. "+e.message,true)}
 }
 for(const name of ["catalog","codes","manage"])$(name+"-tab").onclick=()=>showView(name);
 for(const b of document.querySelectorAll("[data-filter]"))b.onclick=()=>{filter=b.dataset.filter;for(const x of document.querySelectorAll("[data-filter]")){const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active))}render()};

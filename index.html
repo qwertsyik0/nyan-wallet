@@ -24,6 +24,16 @@
 
         const startParam = values.map(v => String(v || "").trim().toLowerCase()).find(Boolean) || "";
 
+        if (["final_lavka", "final_lavka_v3"].includes(startParam) && new URL(window.location.href).searchParams.get("final_lavka_home") !== "1") {
+          const target = new URL("./final-lavka.html", window.location.href);
+          const current = new URL(window.location.href);
+          target.search = current.search;
+          target.searchParams.set("lavka_build", "3");
+          target.hash = current.hash;
+          window.location.replace(target.toString());
+          return;
+        }
+
         if (["last_day", "last-day"].includes(startParam)) {
           try {
             if (tg?.initData) sessionStorage.setItem("nyan_last_day_init", tg.initData);
