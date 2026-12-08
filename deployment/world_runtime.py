@@ -219,6 +219,12 @@ def send_one():
             counts=dict(c.execute(select(outbox.c.state,func.count()).where(outbox.c.source_key.startswith(prefix)).group_by(outbox.c.state)).all())
             complete=c.execute(select(outbox.c.chat_id).where(outbox.c.source_key.startswith(prefix),outbox.c.state=="sent").group_by(outbox.c.chat_id).having(func.count()==2)).all()
         print("WORLD_INACTIVITY_BROADCAST "+json.dumps({"states":counts,"both_delivered":len(complete)},ensure_ascii=False),flush=True)
+    if item["source_key"].startswith("world-broadcast:delegation-20261208:"):
+        from sqlalchemy import func
+        with engine.connect() as c:
+            counts=dict(c.execute(select(outbox.c.state,func.count()).where(
+                outbox.c.source_key.startswith("world-broadcast:delegation-20261208:")).group_by(outbox.c.state)).all())
+        print("WORLD_DELEGATION_DELIVERY "+json.dumps({"states":counts},ensure_ascii=False),flush=True)
     if item["source_key"].startswith("world-broadcast:bank-launch-20261203:"):
         from sqlalchemy import func
         with engine.connect() as c:
