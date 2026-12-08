@@ -339,6 +339,34 @@ def run_step(c,sid,uid,key,step):
                 queued+=1
         counts=dict(c.execute(select(out.c.state,func.count()).where(out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
         return {"campaign":"inactivity-20261207","recipients":len(recipients),"copies":3,"newly_queued":queued,"states":counts}
+    if kind=="broadcast_delegation_20261208":
+        validate_fields(step,{"kind"})
+        from sqlalchemy import Table, MetaData, func
+        from deployment.world_runtime import BOT_READY
+        if not BOT_READY:w.fail("Не подтверждён @NyanWorld_bot")
+        body="📢 НАПОМИНАНИЕ: 72 ЧАСА БЕЗ АКТИВНОСТИ\n\nмеждународное сообщество уже начало подозревать, что ваша делегация ушла на обед три дня назад. напоминаем: после 72 часов без игрового хода страну могут освободить. пора вернуться к делам."
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        prefix="world-broadcast:delegation-20261208:"
+        players=c.execute(select(w.countries.c.player_id).where(
+            w.countries.c.season_id==sid,w.countries.c.frozen==0,
+            w.countries.c.player_id>0).distinct()).scalars()
+        recipients=sorted(set(players))
+        existing=set(c.execute(select(out.c.source_key).where(out.c.source_key.startswith(prefix))).scalars())
+        pending=[dict(source_key=prefix+str(player),chat_id=player,body=body,state="pending",
+                      attempts=0,created_at=w.now()) for player in recipients
+                 if prefix+str(player) not in existing]
+        if pending:c.execute(out.insert(),pending)
+        states=dict(c.execute(select(out.c.state,func.count()).where(
+            out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
+        return {"campaign":"delegation-20261208","recipients":len(recipients),
+                "newly_queued":len(pending),"states":states}
+    if kind=="broadcast_delegation_status_20261208":
+        validate_fields(step,{"kind"})
+        from sqlalchemy import Table, MetaData, func
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        states=dict(c.execute(select(out.c.state,func.count()).where(
+            out.c.source_key.startswith("world-broadcast:delegation-20261208:")).group_by(out.c.state)).all())
+        return {"campaign":"delegation-20261208","states":states}
     if kind=="broadcast_bank_launch":
         validate_fields(step,{"kind","body"})
         from sqlalchemy import Table, MetaData, func
