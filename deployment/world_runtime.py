@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, urlsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response, JSONResponse
 from sqlalchemy import (create_engine, MetaData, Table, Column, BigInteger, Integer,
-                        String, Text, DateTime, select, text)
+                        String, Text, DateTime, select, text, literal)
 import psycopg
 from psycopg import sql
 
@@ -246,6 +246,38 @@ def send_one():
     if "Экономический заслон" in body:
         print("WORLD_SANCTIONS_DELIVERY "+json.dumps({"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
     return True
+def pending_review_summary():
+    settings=world.settings
+    countries=world.countries
+    req=world.requests
+    loans=world_bank.loans
+    season=(select(settings.c.active_season_id).where(settings.c.id==1).scalar_subquery())
+    submitted_requests=select(
+        literal("request").label("source"),
+        req.c.id,req.c.revision,req.c.kind,countries.c.name.label("country")
+    ).select_from(req.join(countries,req.c.country_id==countries.c.id)).where(
+        req.c.season_id==season,req.c.status=="submitted")
+    submitted_loans=select(
+        literal("loan").label("source"),loans.c.id,literal(0).label("revision"),
+        literal("loan").label("kind"),countries.c.name.label("country")
+    ).select_from(loans.join(countries,loans.c.country_id==countries.c.id)).where(
+        loans.c.season_id==season,loans.c.status=="submitted")
+    entries=submitted_requests.union_all(submitted_loans).subquery()
+    with engine.connect() as c:
+        return [dict(row) for row in c.execute(select(entries).order_by(entries.c.source,entries.c.id)).mappings()]
+
+async def review_queue_log():
+    previous=None
+    while True:
+        try:
+            rows=await asyncio.to_thread(pending_review_summary)
+            if rows!=previous:
+                print("WORLD_REVIEW_QUEUE "+json.dumps({"submitted":rows},ensure_ascii=False),flush=True)
+                previous=rows
+        except Exception as exc:
+            print("WORLD_REVIEW_QUEUE_ERROR "+type(exc).__name__,flush=True)
+        await asyncio.sleep(20)
+
 async def worker():
     while True:
         try:
@@ -262,9 +294,10 @@ async def startup():
         await asyncio.to_thread(telegram,"setWebhook",{"url":PUBLIC+"/telegram/webhook","secret_token":os.environ["NYAN_WORLD_WEBHOOK_SECRET"],"allowed_updates":["message"]})
         await asyncio.to_thread(telegram,"setChatMenuButton",{"menu_button":{"type":"web_app","text":"NYAN WORLD","web_app":{"url":PUBLIC}}})
         app.state.worker=asyncio.create_task(worker());app.state.reminders=asyncio.create_task(hub.reminders())
+        app.state.review_queue=asyncio.create_task(review_queue_log())
 @app.on_event("shutdown")
 async def shutdown():
-    for name in ("worker","reminders"):
+    for name in ("worker","reminders","review_queue"):
         task=getattr(app.state,name,None)
         if task:task.cancel()
 ORIGINS=("https://nyan-wallet-qwert.duckdns.org","https://nyan-wallet-bridge.qwertsyik.workers.dev","https://nyan-wallet-api.onrender.com")
