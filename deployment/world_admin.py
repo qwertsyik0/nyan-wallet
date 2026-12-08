@@ -360,6 +360,27 @@ def run_step(c,sid,uid,key,step):
             out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
         return {"campaign":"delegation-20261208","recipients":len(recipients),
                 "newly_queued":len(pending),"states":states}
+    if kind=="broadcast_advisor_guide_20261209":
+        validate_fields(step,{"kind"})
+        from sqlalchemy import Table, MetaData, func
+        from deployment.world_runtime import BOT_READY
+        if not BOT_READY:w.fail("Не подтверждён @NyanWorld_bot")
+        body="📋 СОВЕТНИК NYAN WORLD\n\nНе знаете, какое решение подать? Начните с одного дела: отремонтируйте участок дороги, обновите школьные кабинеты или установите резервный генератор.\n\nВ кабинете нажмите «Первое решение» или «Подать действие» и выберите «Государственное решение». Напишите, что хотите сделать, зачем, сколько выделяете из казны и какой результат ждете.\n\nПример: «Резервный генератор для больницы». Выделяем 500 GC на покупку и установку генератора, чтобы больница могла работать при отключении света."
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        prefix="world-broadcast:advisor-guide-20261209:"
+        players=c.execute(select(w.countries.c.player_id).where(
+            w.countries.c.season_id==sid,w.countries.c.frozen==0,
+            w.countries.c.player_id>0).distinct()).scalars()
+        recipients=sorted(set(players))
+        existing=set(c.execute(select(out.c.source_key).where(out.c.source_key.startswith(prefix))).scalars())
+        pending=[dict(source_key=prefix+str(player),chat_id=player,body=body,state="pending",
+                      attempts=0,created_at=w.now()) for player in recipients
+                 if prefix+str(player) not in existing]
+        if pending:c.execute(out.insert(),pending)
+        states=dict(c.execute(select(out.c.state,func.count()).where(
+            out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
+        return {"campaign":"advisor-guide-20261209","recipients":len(recipients),
+                "newly_queued":len(pending),"states":states}
     if kind=="broadcast_delegation_status_20261208":
         validate_fields(step,{"kind"})
         from sqlalchemy import Table, MetaData, func
