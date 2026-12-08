@@ -532,6 +532,21 @@ def run_step(c,sid,uid,key,step):
         return {"news_id":nid,"title":values["title"]}
     w.fail("Неподдерживаемая административная операция")
 
+def leader_decision_report(c):
+    co=w.countries
+    req=w.requests
+    sid=c.execute(select(w.settings.c.active_season_id).where(w.settings.c.id==1)).scalar_one()
+    if not sid:w.fail("Нет текущего сезона")
+    candidate=req.alias("candidate_decision")
+    last_id=(select(candidate.c.id).where(candidate.c.season_id==co.c.season_id,
+        candidate.c.country_id==co.c.id,candidate.c.author_id==co.c.player_id,
+        candidate.c.kind=="decision").order_by(candidate.c.created_at.desc(),candidate.c.id.desc())
+        .limit(1).correlate(co).scalar_subquery())
+    items=(select(co.c.name,co.c.frozen,req.c.id.label("request_id"),req.c.title,
+        req.c.status,req.c.created_at).select_from(co.outerjoin(req,req.c.id==last_id))
+        .where(co.c.season_id==sid,co.c.player_id>0).order_by(co.c.name))
+    return {"season":sid,"as_of":w.now(),"leaders":[dict(x) for x in c.execute(items).mappings()]}
+
 def run():
     raw=os.getenv("NYAN_WORLD_ADMIN_COMMAND","").strip()
     if not raw:return
@@ -539,8 +554,16 @@ def run():
         if os.getenv("NYAN_WORLD_ACTIVE")!="1" or os.getenv("NYAN_RUNTIME_MODE")!="world":w.fail("World не активен")
         if len(raw)>50000:w.fail("Команда слишком велика")
         cmd=json.loads(raw)
-        validate_fields(cmd,{"id","snapshot","steps"})
+        validate_fields(cmd,{"id","snapshot","steps","report"})
         key=UUID(cmd["id"]);uid=core.OWNER_TELEGRAM_ID
+        if "report" in cmd:
+            if set(cmd)!={"id","report"} or cmd["report"]!="leader_decisions":w.fail("Неизвестный отчёт")
+            with core.engine.connect() as c:
+                c.exec_driver_sql("SET TRANSACTION READ ONLY")
+                if c.exec_driver_sql("SELECT current_schema()").scalar_one()!="nyan_world":w.fail("Неверная схема")
+                result=leader_decision_report(c)
+            log({"id":str(key),"report":"leader_decisions",**result})
+            return
         steps=cmd.get("steps",[])
         if not isinstance(steps,list) or len(steps)>20 or not all(isinstance(s,dict) for s in steps):w.fail("До 20 операций")
         digest=hashlib.sha256(raw.encode()).hexdigest()
