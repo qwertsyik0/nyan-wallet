@@ -381,6 +381,31 @@ def run_step(c,sid,uid,key,step):
             out.c.source_key.startswith(prefix)).group_by(out.c.state)).all())
         return {"campaign":"advisor-guide-20261209","recipients":len(recipients),
                 "newly_queued":len(pending),"states":states}
+    if kind=="broadcast_embassy_warning_20261209":
+        validate_fields(step,{"kind"})
+        from sqlalchemy import Table, MetaData, func
+        from deployment.world_runtime import BOT_READY
+        if not BOT_READY:w.fail("Не подтверждён @NyanWorld_bot")
+        warning="⚠️ ПОСЛЕДНЕЕ ПРЕДУПРЕЖДЕНИЕ\n\nмировое сообщество дает вам последние 24 часа с момента этого сообщения, чтобы опубликовать пост в посольстве своей страны. подойдет короткое заявление, новость или план действий. сообщения бота о случайных событиях не считаются публикациями главы.\n\nесли за сутки от вас не появится ни одной публикации, ваше место главы может быть освобождено. дополнительного предупреждения не будет."
+        rest="мировое сообщество видит ваше сообщение о ресте. предупреждение о публикации в течение суток на вас не распространяется. пока вы на ресте, ничего публиковать не нужно."
+        names=["Бельгия","Германия","Казахстан","Украина","Эстония","Израиль","Италия","Северная Корея","Нидерланды","Китай","Польша","Россия","Финляндия","Япония","США","Франция"]
+        out=Table("telegram_relay_outbox",MetaData(),autoload_with=c)
+        prefix="world-broadcast:embassy-warning-20261209:"
+        co=w.countries
+        current=c.execute(select(co.c.name,co.c.player_id).where(
+            co.c.season_id==sid,co.c.frozen==0,co.c.player_id>0,
+            co.c.name.in_(names)).order_by(co.c.name)).all()
+        existing=set(c.execute(select(out.c.source_key).where(out.c.source_key.startswith(prefix))).scalars())
+        pending=[]
+        for country,player in current:
+            is_rest=country=="Северная Корея"
+            source=prefix+("rest:" if is_rest else "warning:")+str(player)
+            if source not in existing:
+                pending.append(dict(source_key=source,chat_id=player,body=rest if is_rest else warning,
+                                    state="pending",attempts=0,created_at=w.now()))
+        if pending:c.execute(out.insert(),pending)
+        return {"campaign":"embassy-warning-20261209","countries":[name for name,_ in current],
+                "skipped":sorted(set(names)-{name for name,_ in current}),"newly_queued":len(pending)}
     if kind=="broadcast_delegation_status_20261208":
         validate_fields(step,{"kind"})
         from sqlalchemy import Table, MetaData, func
