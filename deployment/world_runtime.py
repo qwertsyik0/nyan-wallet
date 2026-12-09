@@ -231,6 +231,15 @@ def send_one():
             counts=dict(c.execute(select(outbox.c.state,func.count()).where(
                 outbox.c.source_key.startswith("world-broadcast:advisor-guide-20261209:")).group_by(outbox.c.state)).all())
         print("WORLD_ADVISOR_GUIDE_DELIVERY "+json.dumps({"states":counts},ensure_ascii=False),flush=True)
+    if item["source_key"].startswith("world-broadcast:embassy-warning-20261209:"):
+        from sqlalchemy import func
+        prefix="world-broadcast:embassy-warning-20261209:"
+        counts={}
+        with engine.connect() as c:
+            for audience in ("warning","rest"):
+                counts[audience]=dict(c.execute(select(outbox.c.state,func.count()).where(
+                    outbox.c.source_key.startswith(prefix+audience+":")).group_by(outbox.c.state)).all())
+        print("WORLD_EMBASSY_WARNING_DELIVERY "+json.dumps(counts,ensure_ascii=False),flush=True)
     if item["source_key"].startswith("world-broadcast:bank-launch-20261203:"):
         from sqlalchemy import func
         with engine.connect() as c:
