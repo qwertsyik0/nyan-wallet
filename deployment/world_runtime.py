@@ -189,6 +189,9 @@ def send_one():
         item=c.execute(select(outbox).where(outbox.c.state=="pending").order_by(outbox.c.id).limit(1).with_for_update(skip_locked=True)).mappings().first()
         if not item:return False
         item=dict(item);c.execute(outbox.update().where(outbox.c.id==item["id"]).values(state="sending",attempts=item["attempts"]+1))
+    if item["source_key"].startswith("world-final-20261211:player:") and now()>=datetime(2026,12,11,18,0,tzinfo=timezone.utc):
+        with engine.begin() as c:c.execute(outbox.update().where(outbox.c.id==item["id"]).values(state="expired"))
+        return True
     body=item["body"];data={"chat_id":item["chat_id"],"text":body}
     try:
         if body.startswith("NYAN_TG_RICH_V1:"):
@@ -201,6 +204,8 @@ def send_one():
         result=telegram("sendMessage",data);state="sent"
     except Exception:state="failed"
     with engine.begin() as c:c.execute(outbox.update().where(outbox.c.id==item["id"]).values(state=state))
+    if item["source_key"].startswith("world-final-20261211:"):
+        print("WORLD_FINAL_EMBASSY "+json.dumps({"key":item["source_key"],"state":state},ensure_ascii=False),flush=True)
     if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
         country=next((line[8:] for line in body.splitlines() if line.startswith("Страна: ")),"?")
         print("WORLD_PERIOD_DELIVERY "+json.dumps({"id":item["id"],"country":country,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)

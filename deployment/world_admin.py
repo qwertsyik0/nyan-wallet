@@ -51,6 +51,64 @@ def audit_action(c,uid,key,kind,data):
 
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
+
+    if kind in {"embassy_final_20261211","embassy_final_status_20261211"}:
+        validate_fields(step,{"kind"})
+        from datetime import datetime,timezone
+        from sqlalchemy import func
+        from deployment.world_runtime import BOT_READY,users,outbox,telegram
+        if not BOT_READY:w.fail("Не подтверждён бот NYAN WORLD")
+        deadline=datetime(2026,12,11,18,0,tzinfo=timezone.utc)
+        handles=("lwnzbdegu1wpqkdnejehbzm0","bentcigarette","hiaofa")
+        prefix="world-final-20261211:"
+        body="последнее предупреждение от мирового сообщества. сегодня до 21:00 мск опубликуйте свой игровой пост в посольстве или лично предупредите организатора, если вам нужен рест. сообщения бота не засчитываются. если к 21:00 не будет ни поста, ни предупреждения, ваша страна будет освобождена. срок продлеваться не будет."
+        co=w.countries
+        current=c.execute(select(func.lower(users.c.username),co.c.name,co.c.player_id)
+            .select_from(co.join(users,co.c.player_id==users.c.telegram_id))
+            .where(co.c.season_id==sid,co.c.frozen==0,co.c.player_id!=uid,
+                   func.lower(users.c.username).in_(handles))).all()
+        found={h:(name,player) for h,name,player in current if sum(r[0]==h for r in current)==1}
+        if kind=="embassy_final_20261211":
+            if datetime.now(timezone.utc)>=deadline:w.fail("Срок истёк; предупреждения не отправлены")
+            for h,(name,player) in found.items():
+                try:profile=telegram("getChat",{"chat_id":player})
+                except RuntimeError:continue
+                if profile.get("type")!="private" or str(profile.get("username","")).lower()!=h:continue
+                for audience,recipient,message in (
+                    ("player",player,body),("owner",uid,f"Копия предупреждения для @{h} ({name})\n\n"+body)):
+                    source=prefix+audience+":"+h
+                    if not c.execute(select(outbox.c.id).where(outbox.c.source_key==source)).first():
+                        c.execute(outbox.insert().values(source_key=source,chat_id=recipient,body=message,
+                                  state="pending",attempts=0,created_at=w.now()))
+        states=dict(c.execute(select(outbox.c.source_key,outbox.c.state)
+                    .where(outbox.c.source_key.startswith(prefix))).all())
+        return {"recipients":[{"handle":h,"country":found[h][0] if h in found else None,
+                    "warning":states.get(prefix+"player:"+h,"not_queued"),
+                    "copy":states.get(prefix+"owner:"+h,"not_queued")} for h in handles]}
+    if kind=="inspect_period_20261211":
+        validate_fields(step,{"kind"})
+        from datetime import datetime,timezone
+        from server import world_bank as bank
+        since=datetime(2026,12,7,16,38,tzinfo=timezone.utc)
+        kinds=("cycle","cycle_batch","period_batch","apply","review","country","asset_save","reverse","npc_sanctions_target")
+        for a in c.execute(select(w.audit).where(w.audit.c.created_at>=since,
+                      w.audit.c.kind.in_(kinds)).order_by(w.audit.c.id)).mappings():
+            d=json.loads(a["payload"])
+            fields={"cycle":("country_id","period_date","income","expense","reason"),
+                    "cycle_batch":("from","to","days","season_id"),"period_batch":("from","to","days","season_id"),
+                    "apply":("id",),"review":("id","status","effects"),"country":("id","season_id","income","expense","debt")}
+            req=None
+            if a["kind"] in {"review","apply"} and d.get("id"):
+                req=c.execute(select(w.requests.c.country_id,w.requests.c.season_id)
+                              .where(w.requests.c.id==d["id"])).first()
+            log({"new_period_audit":{"id":a["id"],"kind":a["kind"],"at":str(a["created_at"]),
+                     "data":{k:d[k] for k in fields.get(a["kind"],()) if k in d},
+                     "country":req[0] if req else None,"season":req[1] if req else None}})
+        for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid)).mappings():
+            log({"new_period_country":country_public(r)})
+        assets=c.execute(select(w.assets.c.id).where(w.assets.c.season_id==sid)).all()
+        loans=c.execute(select(bank.loans.c.id).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(bank.OPEN))).all()
+        return {"season":sid,"assets":len(assets),"open_loans":len(loans)}
     if kind=="alliance_smoke":
         validate_fields(step,{"kind"})
         from deployment import world_alliances_check
