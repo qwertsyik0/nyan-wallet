@@ -197,7 +197,7 @@ def send_one():
         if body.startswith("NYAN_TG_RICH_V1:"):
             rich=json.loads(body.split(":",1)[1]);data.update(text=rich["text"],parse_mode="HTML",
                 reply_markup={"inline_keyboard":[rich["buttons"]]})
-        if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
+        if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body or "Расчётный период 07.12.2026 — 11.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
             from html import escape
             data["text"]="\n".join("<b>"+escape(line)+"</b>" if line.startswith("Совет советника:") else escape(line) for line in body.split("\n"))
             data["parse_mode"]="HTML"
@@ -206,7 +206,7 @@ def send_one():
     with engine.begin() as c:c.execute(outbox.update().where(outbox.c.id==item["id"]).values(state=state))
     if item["source_key"].startswith("world-final-20261211:"):
         print("WORLD_FINAL_EMBASSY "+json.dumps({"key":item["source_key"],"state":state},ensure_ascii=False),flush=True)
-    if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
+    if ("Расчётный период 30.11.2026 — 03.12.2026" in body or "Расчётный период 03.12.2026 — 04.12.2026" in body or "Расчётный период 07.12.2026 — 11.12.2026" in body) and "ФИНАНСОВЫЙ ОТЧЁТ" in body:
         country=next((line[8:] for line in body.splitlines() if line.startswith("Страна: ")),"?")
         print("WORLD_PERIOD_DELIVERY "+json.dumps({"id":item["id"],"country":country,"recipient":"owner" if item["chat_id"]==OWNER else "player","state":state},ensure_ascii=False),flush=True)
     if body.startswith("NYAN WORLD") and "ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD" in body or body.startswith("ГОСУДАРСТВЕННЫЙ ГРАНТ | NYAN WORLD"):

@@ -70,10 +70,32 @@ def run_step(c,sid,uid,key,step):
         found={h:(name,player) for h,name,player in current if sum(r[0]==h for r in current)==1}
         if kind=="embassy_final_20261211":
             if datetime.now(timezone.utc)>=deadline:w.fail("Срок истёк; предупреждения не отправлены")
+            missing=set(handles)-set(found)
+            if missing:
+                from concurrent.futures import ThreadPoolExecutor
+                roster=c.execute(select(co.c.name,co.c.player_id).where(
+                    co.c.season_id==sid,co.c.frozen==0,co.c.player_id>0,co.c.player_id!=uid)).all()
+                known={item[1] for item in found.values()}
+                def resolve(row):
+                    name,player=row
+                    try:p=telegram("getChat",{"chat_id":player})
+                    except RuntimeError:return None
+                    if p.get("type")!="private":return None
+                    return (str(p.get("username","")).lower(),name,player)
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    for result in pool.map(resolve,[r for r in roster if r[1] not in known]):
+                        if result and result[0] in missing:
+                            found[result[0]]=(result[1],result[2])
+                            missing.remove(result[0])
             for h,(name,player) in found.items():
+                if c.execute(select(outbox.c.id).where(outbox.c.source_key==prefix+"player:"+h)).first():continue
                 try:profile=telegram("getChat",{"chat_id":player})
-                except RuntimeError:continue
-                if profile.get("type")!="private" or str(profile.get("username","")).lower()!=h:continue
+                except RuntimeError:
+                    # An exact, independently anchored roster identity can be attempted even if Bot API cannot inspect the chat.
+                    if h!="lwnzbdegu1wpqkdnejehbzm0" or player!=8213410259:continue
+                else:
+                    if profile.get("type")!="private" or str(profile.get("username","")).lower()!=h:continue
+                if datetime.now(timezone.utc)>=deadline:break
                 for audience,recipient,message in (
                     ("player",player,body),("owner",uid,f"Копия предупреждения для @{h} ({name})\n\n"+body)):
                     source=prefix+audience+":"+h
@@ -109,6 +131,10 @@ def run_step(c,sid,uid,key,step):
         assets=c.execute(select(w.assets.c.id).where(w.assets.c.season_id==sid)).all()
         loans=c.execute(select(bank.loans.c.id).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(bank.OPEN))).all()
         return {"season":sid,"assets":len(assets),"open_loans":len(loans)}
+    if kind=="settle_20261208_11":
+        validate_fields(step,{"kind"})
+        from deployment.world_dec11 import settle
+        return settle(c,sid,uid,key)
     if kind=="alliance_smoke":
         validate_fields(step,{"kind"})
         from deployment import world_alliances_check
