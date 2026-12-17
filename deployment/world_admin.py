@@ -173,6 +173,65 @@ def settle_20261212_16(c,sid,uid,key):
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
 
+    if kind=="settle_finland_20261212_16":
+        validate_fields(step,{"kind"})
+        from uuid import NAMESPACE_URL
+        from server import world_bank as bank
+        cid=18
+        if sid!=1:w.fail("Ожидался первый сезон")
+        labels=tuple(f"{i}.12.2026" for i in range(12,17))
+        prefix="Суточный расчётный период · "
+        batch=str(uuid5(NAMESPACE_URL,f"nyan-world:daily-period:2026-12-11:2026-12-16:{sid}"))
+        a=c.execute(select(w.audit).where(w.audit.c.operation_id==batch,w.audit.c.kind=="cycle_batch")).mappings().one()
+        prev=json.loads(a["payload"])
+        if (prev["season_id"],prev["from"],prev["to"],tuple(prev["days"]))!=(sid,"2026-12-11","2026-12-16",labels):
+            w.fail("Период не совпадает с основным расчётом")
+        if prev["blocked"]!=[{"country":"Финляндия","budget":50,"shortfall":1700}] or (
+                {r["country_id"] for r in prev["report"]}!=set(range(1,26))-{cid}):
+            w.fail("Пропуск Финляндии не подтверждён")
+        co=dict(c.execute(select(w.countries).where(w.countries.c.id==cid,w.countries.c.season_id==sid)
+                .with_for_update()).mappings().one())
+        if tuple(co[k] for k in ("name","budget","income","expense","debt"))!=("Финляндия",50,1350,1700,0):
+            w.fail("Изменились казна, ставки или долг Финляндии")
+        if c.execute(select(bank.loans.c.id).where(bank.loans.c.country_id==cid,bank.loans.c.season_id==sid,
+                     bank.loans.c.status.in_(bank.OPEN))).first():
+            w.fail("Кредит Финляндии требует отдельной сверки")
+        if c.execute(select(w.assets.c.id).where(w.assets.c.country_id==cid,w.assets.c.season_id==sid)).first():
+            w.fail("Активы Финляндии требуют отдельной сверки")
+        grant=str(uuid5(NAMESPACE_URL,f"nyan-world:admin-grant:2026-12-12:2026-12-16:{sid}:{cid}"))
+        grant_reason="Разовая безвозвратная помощь администрации NYAN WORLD · 12–16.12.2026"
+        ops=[str(uuid5(NAMESPACE_URL,f"nyan-world:daily-period:{sid}:{d}:{cid}")) for d in labels]
+        if c.execute(select(w.ledger.c.id).where(w.ledger.c.season_id==sid,w.ledger.c.country_id==cid,
+                     w.ledger.c.reason.in_([grant_reason]+[prefix+d for d in labels]))).first() or (
+           c.execute(select(w.audit.c.id).where(w.audit.c.operation_id.in_([grant]+ops))).first()):
+            w.fail("Помощь или один из дней уже проведены")
+        w.money(c,co,1700,grant_reason,grant,uid)
+        c.execute(w.audit.insert().values(operation_id=grant,actor_id=uid,kind="admin_grant",
+                  payload=w.pack({"season_id":sid,"country_id":cid,"amount":1700,"repayable":False}),created_at=w.now()))
+        entries=[]
+        for d,op in zip(labels,ops):
+            w.money(c,co,-350,prefix+d,op,uid)
+            entry={"country_id":cid,"period_date":d,"reason":prefix+d,"income":1350,"expense":1700,
+                   "delta":-350,"bank_payment":0,"balance_after":co["budget"]}
+            c.execute(w.audit.insert().values(operation_id=op,actor_id=uid,kind="cycle",
+                      payload=w.pack(entry),created_at=w.now()))
+            entries.append(entry)
+        if [e["balance_after"] for e in entries]!=[1400,1050,700,350,0]:
+            w.fail("Баланс Финляндии не сошёлся")
+        r={"country_id":cid,"season_id":sid,"period":"12–16.12.2026","aid":1700,"before":50,"income":6750,
+           "expense":8500,"after":0,"debt":0,"entries":entries,"original_batch":batch}
+        c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind="cycle_supplement",
+                  payload=w.pack(r),created_at=w.now()))
+        msg=("финансовый отчёт: финляндия, 12–16 декабря\n\n"
+             "доход: +6 750 gc\nрасход: −8 500 gc\nсальдо: −1 750 gc\n"
+             "разовая безвозвратная помощь администрации: +1 700 gc\n\n"
+             "все пять дней закрыты. остаток казны: 0 gc. долга нет.\n"
+             "совет советника: сократите расходы или увеличьте доход. текущий дефицит: 350 gc в сутки.")
+        player=co["player_id"]
+        w.notify(c,player or uid,msg,mirror=False)
+        if player and player!=uid:w.notify(c,uid,"копия отчёта организатору\n"+msg,mirror=False)
+        return r | {"notices":2 if player and player!=uid else 1}
+
     if kind in {"embassy_final_20261211","embassy_final_status_20261211"}:
         validate_fields(step,{"kind"})
         from datetime import datetime,timezone
