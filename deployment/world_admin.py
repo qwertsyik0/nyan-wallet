@@ -49,6 +49,127 @@ def audit_action(c,uid,key,kind,data):
     w.perform(c,{"id":uid},p)
     c.execute(w.audit.insert().values(operation_id=str(key),actor_id=uid,kind=kind,payload=w.pack(data),created_at=w.now()))
 
+
+def settle_20261212_16(c,sid,uid,key):
+    """One-off, guarded catch-up for five complete Moscow dates."""
+    from datetime import date
+    from zoneinfo import ZoneInfo
+    from uuid import NAMESPACE_URL
+    from server import world_bank as bank
+    if sid!=1:w.fail("Ожидался первый сезон")
+    days=tuple(date(2026,12,i) for i in range(12,17))
+    labels=tuple(d.strftime("%d.%m.%Y") for d in days)
+    prefix="Суточный расчётный период · "
+    title="Расчётный период 12.12.2026 – 16.12.2026"
+    expected={1:["Россия",19550,2700,1750,0],
+        2:["США",15800,2500,2300,0],
+        3:["Китай",9525,2300,2775,0],
+        4:["Франция",5150,2450,1750,0],
+        5:["Германия",25800,2050,1600,1000],
+        6:["Великобритания",20750,1800,1450,0],
+        7:["Турция",17750,1500,1150,0],
+        8:["Северная Корея",6800,1100,950,0],
+        9:["Польша",9150,1200,1250,0],
+        10:["Украина",14300,1100,850,0],
+        11:["Казахстан",13750,1400,1050,0],
+        12:["Израиль",10700,2300,1700,0],
+        13:["Нидерланды",11950,1800,1450,0],
+        14:["Молдова",7950,800,650,0],
+        15:["Таиланд",13900,1300,1000,0],
+        16:["Иран",14900,1500,1200,0],
+        17:["Эстония",12600,1000,800,0],
+        18:["Финляндия",50,1350,1700,0],
+        19:["Япония",6350,2400,2100,0],
+        20:["Южная Корея",16700,1700,1350,0],
+        21:["Монголия",8900,850,650,0],
+        22:["Бельгия",16400,1350,1150,0],
+        23:["Латвия",9900,950,750,0],
+        24:["Италия",15950,2050,1700,0],
+        25:["Сербия",10400,1000,800,0]}
+    countries=[dict(r) for r in c.execute(select(w.countries).where(w.countries.c.season_id==sid)
+               .order_by(w.countries.c.id).with_for_update()).mappings()]
+    actual={r["id"]:[r[k] for k in ("name","budget","income","expense","debt")] for r in countries}
+    if actual!=expected:w.fail("Казна, долг, ставки или состав стран изменились после сверки")
+    closing=w.row(c,w.audit,895)
+    prev=json.loads(closing["payload"])
+    if closing["kind"]!="cycle_batch" or prev["season_id"]!=sid or prev["to"]!="2026-12-11":
+        w.fail("Прошлый расчёт не подтверждён")
+    kinds=("cycle","cycle_batch","period_batch","apply","review","country","asset_save","reverse","npc_sanctions_target")
+    latest=c.execute(select(w.audit.c.id).where(w.audit.c.id>895,w.audit.c.kind.in_(kinds))).scalars().all()
+    if set(latest)!={906,907}:w.fail("После сверки изменился журнал расчётов или решений")
+    if c.execute(select(w.assets.c.id).where(w.assets.c.season_id==sid)).first():
+        w.fail("Активы требуют отдельной сверки")
+    old=c.execute(select(w.ledger).where(w.ledger.c.season_id==sid,w.ledger.c.reason==prefix+"11.12.2026")).mappings().all()
+    if len(old)!=len(expected) or {r["country_id"] for r in old}!=set(expected):
+        w.fail("Не подтверждены итоги 11 декабря")
+    if c.execute(select(w.ledger.c.id).where(w.ledger.c.reversal_of.in_([r["id"] for r in old]))).first():
+        w.fail("Предыдущий расчёт изменён")
+    opening={r["country_id"]:r["balance_after"] for r in old}
+    if c.execute(select(w.ledger.c.id).where(w.ledger.c.season_id==sid,w.ledger.c.reason.in_(tuple(prefix+d for d in labels)))).first():
+        w.fail("Обнаружен уже начисленный день")
+    loans=c.execute(select(bank.loans).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(bank.OPEN)).with_for_update()).mappings().all()
+    if len(loans)!=1 or tuple(loans[0][k] for k in ("id","country_id","status","principal","outstanding","term","rate","paid","missed"))!=(2,5,"active",1000,1000,5,3,0,0):
+        w.fail("Кредитный график изменился")
+    if c.execute(select(bank.payments.c.id).where(bank.payments.c.loan_id==2)).first():w.fail("Обнаружен ранее проведённый платёж")
+    issued=c.execute(select(w.ledger.c.created_at).where(w.ledger.c.country_id==5,w.ledger.c.season_id==sid,
+         w.ledger.c.reason=="Международный банк: выдача кредита №2",w.ledger.c.delta==1000)).scalars().one()
+    issued_day=issued.astimezone(ZoneInfo("Europe/Moscow")).date()
+    if issued_day!=days[0] or w.row(c,bank.funds,sid)["cash"]!=49000:w.fail("Не подтверждены дата выдачи или резерв")
+    report=[]; notices=0; blocked=[]
+    fmt=lambda n:f"{n:,}".replace(","," ")
+    plus=lambda n:f"{n:+,}".replace(","," ")
+    for co in countries:
+        cid=co["id"];before=co["budget"]; inc=co["income"];exp=co["expense"]
+        delta=inc-exp
+        if before+min(0,delta)*len(days)<0:
+            blocked.append({"country":co["name"],"budget":before,"shortfall":-(before+delta*len(days))})
+            continue
+        entries=[]
+        for day,label in zip(days,labels):
+            op=str(uuid5(NAMESPACE_URL,f"nyan-world:daily-period:{sid}:{label}:{cid}"))
+            if c.execute(select(w.audit.c.id).where(w.audit.c.operation_id==op)).first():w.fail("День уже закрыт")
+            w.money(c,co,delta,prefix+label,op,uid)
+            pre_bank=co["budget"]
+            if cid==5 and day>issued_day:
+                bank.cycle(c,co,op,uid)
+            paid=pre_bank-co["budget"]
+            entry={"date":label,"income":inc,"expense":exp,"delta":delta,"bank_payment":paid,"balance_after":co["budget"]}
+            entries.append(entry)
+            c.execute(w.audit.insert().values(operation_id=op,actor_id=uid,kind="cycle",payload=w.pack(
+                {"country_id":cid,"reason":prefix+label,"period_date":label,**entry}),created_at=w.now()))
+        income=inc*len(days);expense=exp*len(days);saldo=income-expense
+        payment=sum(e["bank_payment"] for e in entries);net=saldo-payment
+        if before+net!=co["budget"]:w.fail("Баланс не сошёлся")
+        if cid==5 and ([e["bank_payment"] for e in entries]!=[0,230,224,218,212] or co["debt"]!=200):
+            w.fail("График Германии не сошёлся")
+        advice=(f"сократите регулярные расходы: дефицит {fmt(-delta)} gc в сутки." if delta<0 else
+                "оставьте резерв на следующий взнос по кредиту." if cid==5 else
+                "сохраните резерв на текущие расходы перед новыми проектами.")
+        rows="\n".join(f"{e['date']}: +{fmt(e['income'])} / −{fmt(e['expense'])}, сальдо {plus(e['delta'])} gc"+
+                     (f", банку −{fmt(e['bank_payment'])} gc" if e["bank_payment"] else "") for e in entries)
+        msg=(f"ФИНАНСОВЫЙ ОТЧЁТ\n{title}\nСтрана: {co['name']}\n\n"
+             f"доход: +{fmt(income)} gc\nрасход: −{fmt(expense)} gc\nоперационное сальдо: {plus(saldo)} gc\n"
+             + (f"платежи банку: −{fmt(payment)} gc\nостаток долга: {fmt(co['debt'])} gc\n" if payment else "")
+             + f"итог периода: {plus(net)} gc\n\n{rows}\n\nказна после прошлого расчёта: {fmt(opening[cid])} gc\n"
+             f"прочие операции до начисления: {plus(before-opening[cid])} gc\nказна сейчас: {fmt(co['budget'])} gc\n\nсовет советника: {advice}")
+        player=co["player_id"]
+        w.notify(c,player or uid,msg,mirror=False);notices+=1
+        if player and player!=uid:
+            w.notify(c,uid,"копия отчёта организатору\n"+msg,mirror=False);notices+=1
+        report.append({"country_id":cid,"country":co["name"],"before":before,"income":income,"expense":expense,
+                       "payment":payment,"net":net,"after":co["budget"],"entries":entries})
+    if blocked!=[{"country":"Финляндия","budget":50,"shortfall":1700}] or len(report)!=24 or w.row(c,bank.funds,sid)["cash"]!=49884:
+        w.fail("Контрольные итоги не сошлись")
+    batch=str(uuid5(NAMESPACE_URL,f"nyan-world:daily-period:2026-12-11:2026-12-16:{sid}"))
+    c.execute(w.audit.insert().values(operation_id=batch,actor_id=uid,kind="cycle_batch",
+        payload=w.pack({"season_id":sid,"from":"2026-12-11","to":"2026-12-16","days":list(labels),
+                        "blocked":blocked,"report":report}),created_at=w.now()))
+    return {"period":title,"countries":len(report),"notices":notices,"blocked":blocked,
+            "income":sum(r["income"] for r in report),"expense":sum(r["expense"] for r in report),
+            "payments":sum(r["payment"] for r in report),"net":sum(r["net"] for r in report),
+            "germany":next(r["after"] for r in report if r["country_id"]==5),
+            "reserve":49884}
+
 def run_step(c,sid,uid,key,step):
     kind=step.get("kind")
 
@@ -131,6 +252,9 @@ def run_step(c,sid,uid,key,step):
         assets=c.execute(select(w.assets.c.id).where(w.assets.c.season_id==sid)).all()
         loans=c.execute(select(bank.loans.c.id).where(bank.loans.c.season_id==sid,bank.loans.c.status.in_(bank.OPEN))).all()
         return {"season":sid,"assets":len(assets),"open_loans":len(loans)}
+    if kind=="settle_20261212_16":
+        validate_fields(step,{"kind"})
+        return settle_20261212_16(c,sid,uid,key)
     if kind=="settle_20261208_11":
         validate_fields(step,{"kind"})
         from deployment.world_dec11 import settle
