@@ -93,7 +93,7 @@
         card = document.createElement("section");
         card.id = "daily-tasks-card";
         card.className = "daily-tasks-card";
-        card.innerHTML = `<div class="daily-tasks-head"><div><div class="daily-tasks-title">Ежедневные задания</div><div class="daily-tasks-sub">выполняйте задания и получайте лапкоины</div></div><div id="daily-tasks-summary" class="daily-tasks-summary">0 из 0</div></div><div id="daily-task-list" class="daily-task-list"><div class="daily-empty">Загружаем задания…</div></div>`;
+        card.innerHTML = `<div class="daily-tasks-head"><div><div class="daily-tasks-title">Ежедневные задания</div><div class="daily-tasks-sub">выполняйте задания и получайте нянкоины</div></div><div id="daily-tasks-summary" class="daily-tasks-summary">0 из 0</div></div><div id="daily-task-list" class="daily-task-list"><div class="daily-empty">Загружаем задания…</div></div>`;
         const activity = document.getElementById("activity-streak-card");
         if (activity?.parentNode) activity.insertAdjacentElement("afterend", card);
         else document.getElementById("wallet-card")?.insertAdjacentElement("afterend", card) || wallet.appendChild(card);
@@ -149,8 +149,8 @@
             row.innerHTML = `
                 <div class="daily-task-row-head">
                     <div>
-                        <div class="daily-task-title">${esc(task.title)}</div>
-                        <div class="daily-task-desc">${esc(task.description || "")}</div>
+                        <div class="daily-task-title">${esc(nyanCurrencyDisplay(task.title))}</div>
+                        <div class="daily-task-desc">${esc(nyanCurrencyDisplay(task.description || ""))}</div>
                     </div>
                     <div class="daily-task-reward">+${esc(task.reward_amount)} 🐾</div>
                 </div>
@@ -376,7 +376,7 @@
             const stats = task.stats || {};
             row.innerHTML = `
                 <div class="owner-task-row-head">
-                    <div><div class="owner-task-row-title">${esc(task.title)}</div><div class="owner-task-row-meta">${esc(task.task_type)} · ${esc(task.action_type || "без действия")} · +${task.reward_amount} 🐾 · выполнено ${stats.reward_claimed || 0}</div></div>
+                    <div><div class="owner-task-row-title">${esc(nyanCurrencyDisplay(task.title))}</div><div class="owner-task-row-meta">${esc(task.task_type)} · ${esc(task.action_type || "без действия")} · +${task.reward_amount} 🐾 · выполнено ${stats.reward_claimed || 0}</div></div>
                     <div class="owner-task-pill ${task.enabled ? "" : "off"}">${task.enabled ? "активно" : "выключено"}</div>
                 </div>
                 <div class="owner-task-actions"></div>
@@ -507,3 +507,9 @@
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
     else start();
 })();
+
+
+// Display only: stored names and transaction history remain unchanged.
+function nyanCurrencyDisplay(value) {
+  return String(value ?? "").replace(/лапкоин/gi, word => word === word.toUpperCase() ? "НЯНКОИН" : word[0] === word[0].toUpperCase() ? "Нянкоин" : "нянкоин");
+}

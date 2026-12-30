@@ -201,7 +201,7 @@ def buy(payload: BuySkin, x_telegram_init_data: str | None = Header(default=None
         if user is None:
             raise HTTPException(status_code=404, detail="Сначала откройте Nyan Wallet")
         if int(user.balance) < PRICE:
-            raise HTTPException(status_code=409, detail=f"Недостаточно лапкоинов. Нужно {PRICE} 🐾, на балансе {user.balance} 🐾")
+            raise HTTPException(status_code=409, detail=f"Недостаточно нянкоинов. Нужно {PRICE} 🐾, на балансе {user.balance} 🐾")
         now = datetime.now(timezone.utc)
         user.balance = int(user.balance) - PRICE
         listing.sold += 1
@@ -235,3 +235,4 @@ def register_nyanik_skins_shop(app) -> None:
     _seed()
     app.include_router(router)
     _REGISTERED = True
+

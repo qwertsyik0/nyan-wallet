@@ -677,7 +677,7 @@ def debit_lapcoins(tg_user: dict, payload: OwnerGrantRequest) -> dict:
             if target_user.balance < payload.amount:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Недостаточно лапкоинов. Баланс пользователя: {target_user.balance} 🐾",
+                    detail=f"Недостаточно нянкоинов. Баланс пользователя: {target_user.balance} 🐾",
                 )
 
             target_user.balance -= payload.amount
@@ -919,3 +919,4 @@ async def owner_promo_create(
 ):
     tg_user = verify_init_data(x_telegram_init_data or "")
     return {"ok": True, "promo": create_owner_promo(tg_user, payload)}
+

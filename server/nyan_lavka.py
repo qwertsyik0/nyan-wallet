@@ -193,7 +193,7 @@ def buy(payload: BuyRequest, x_telegram_init_data: str | None = Header(default=N
         if user is None:
             raise HTTPException(status_code=404, detail="Сначала откройте Nyan Wallet")
         if user.balance < item.price:
-            raise HTTPException(status_code=409, detail=f"Не хватает лапкоинов: нужно {item.price} 🐾")
+            raise HTTPException(status_code=409, detail=f"Не хватает нянкоинов: нужно {item.price} 🐾")
         user.balance -= item.price
         item.sold += 1
         core.apply_telegram_profile(user, telegram, now)
@@ -288,3 +288,4 @@ def register_nyan_lavka(app) -> None:
     _seed()
     app.include_router(router)
     _REGISTERED = True
+

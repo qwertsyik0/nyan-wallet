@@ -324,7 +324,7 @@
           if (!confirm("Закрыть раздачу досрочно?")) return;
           action(() => api("/api/nyan-takeover/owner/drops/close", "POST", {drop_id:item.id}), "Раздача закрыта.");
         } else {
-          action(() => api("/api/nyan-takeover/drops/claim", "POST", {drop_id:item.id}), "Лапкоины начислены!");
+          action(() => api("/api/nyan-takeover/drops/claim", "POST", {drop_id:item.id}), "Нянкоины начислены!");
         }
       });
       card.append(left,button);
@@ -366,7 +366,7 @@
       $("bid-error").textContent = `Минимальная ставка ${format(bidSelection.minimum_next)}.`;
       return;
     }
-    if (amount > state.balance) {$("bid-error").textContent = "Недостаточно лапкоинов.";return;}
+    if (amount > state.balance) {$("bid-error").textContent = "Недостаточно нянкоинов.";return;}
     const name = `takeover-auction:${tg.initDataUnsafe?.user?.id}:${bidSelection.key}:${amount}`;
     let key = sessionStorage.getItem(name);
     if (!key) {key = crypto.randomUUID().replaceAll("-", "");sessionStorage.setItem(name,key);}
@@ -378,7 +378,7 @@
       $("bid-modal").hidden = true;bidSelection = null;
       tg?.HapticFeedback?.notificationOccurred?.("success");
       await refresh();
-      notice("Ставка принята. Если её перебьют, лапкоины вернутся автоматически.", "good");
+      notice("Ставка принята. Если её перебьют, нянкоины вернутся автоматически.", "good");
     } catch (error) {
       $("bid-error").textContent = error.message;
     } finally {busy = false;$("bid-confirm").disabled = false;if (state) render();}
@@ -470,3 +470,4 @@
   refresh();
   setInterval(() => {if (document.visibilityState === "visible" && $("buy-modal").hidden && $("bid-modal").hidden && !busy) refresh();}, 45000);
 })();
+

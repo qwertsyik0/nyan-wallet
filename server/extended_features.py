@@ -271,7 +271,7 @@ async def create_spend_request(
             if user.balance < purchase_cost:
                 raise HTTPException(
                     status_code=409,
-                    detail=f"Недостаточно лапкоинов. Нужно {purchase_cost} 🐾, у вас {user.balance} 🐾",
+                    detail=f"Недостаточно нянкоинов. Нужно {purchase_cost} 🐾, у вас {user.balance} 🐾",
                 )
 
             user.balance -= purchase_cost
@@ -664,4 +664,5 @@ def register_extended_features(app) -> None:
     core.Base.metadata.create_all(core.engine)
     seed_rewards()
     app.include_router(router)
+
 

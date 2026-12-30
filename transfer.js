@@ -692,7 +692,7 @@
             <div class="subpage-header">
                 <button id="transfer-back" class="back-button" type="button" aria-label="Назад">‹</button>
                 <div>
-                    <div class="page-title">Перевод лапкоинов</div>
+                    <div class="page-title">Перевод нянкоинов</div>
                     <div class="page-subtitle">безопасный перевод между кошельками</div>
                 </div>
             </div>
@@ -843,3 +843,4 @@
         buildUi();
     }
 })();
+

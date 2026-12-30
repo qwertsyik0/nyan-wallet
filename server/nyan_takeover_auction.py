@@ -133,7 +133,7 @@ def bid(payload: BidPayload, x_telegram_init_data: str | None = Header(default=N
         for user_id in ids:
             locked[user_id] = session.scalar(select(core.User).where(core.User.telegram_id == user_id).with_for_update())
         if locked[uid] is None or locked[uid].balance < payload.amount:
-            raise HTTPException(409, "Недостаточно лапкоинов для ставки")
+            raise HTTPException(409, "Недостаточно нянкоинов для ставки")
         stamp = now()
         if lot.top_user_id is not None:
             previous = locked[lot.top_user_id]
@@ -213,3 +213,4 @@ def register_nyan_takeover_auction(app) -> None:
                 session.add(AuctionLot(key=key, status="closed", top_bid=0, fulfillment="none"))
     app.include_router(router)
     _REGISTERED = True
+

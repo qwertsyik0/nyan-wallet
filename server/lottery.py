@@ -442,7 +442,7 @@ def lottery_purchase(round_id: int, payload: PurchaseInput, x_telegram_init_data
         user = session.scalar(select(core.User).where(core.User.telegram_id == tg["id"]).with_for_update())
         cost = tier.price * payload.count
         if not user or user.balance < cost:
-            raise HTTPException(status_code=409, detail="Недостаточно лапкоинов")
+            raise HTTPException(status_code=409, detail="Недостаточно нянкоинов")
         user.balance -= cost
         tx = core.Transaction(telegram_id=user.telegram_id, amount=-cost, operation_type="lottery_ticket",
                               description=f"Лотерея #{row.id}: {tier.name} × {payload.count}", created_at=now())
@@ -606,3 +606,4 @@ def register_lottery(app) -> None:
     app.include_router(router)
     app.add_event_handler("startup", start_auto_loop)
     _REGISTERED = True
+

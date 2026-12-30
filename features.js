@@ -100,7 +100,7 @@ function buildFeatureUI() {
         <div class="subpage-header">
             <button id="spend-back" class="back-button" type="button" aria-label="Назад">‹</button>
             <div>
-                <div class="page-title">Потратить лапкоины</div>
+                <div class="page-title">Потратить нянкоины</div>
                 <div class="page-subtitle">выберите награду и создайте заявку</div>
             </div>
         </div>
@@ -128,7 +128,7 @@ function buildFeatureUI() {
 
         const requestSection = document.createElement("section");
         requestSection.className = "feature-section";
-        requestSection.innerHTML = `<div class="feature-section-title">Заявки на призы</div><div class="feature-section-subtitle">лапкоины уже списаны у пользователя</div><div id="owner-spend-requests"></div>`;
+        requestSection.innerHTML = `<div class="feature-section-title">Заявки на призы</div><div class="feature-section-subtitle">нянкоины уже списаны у пользователя</div><div id="owner-spend-requests"></div>`;
         ownerView.appendChild(requestSection);
 
         const promoManage = document.createElement("section");
@@ -362,8 +362,8 @@ function renderRewards(items) {
         card.innerHTML = `
             <div class="feature-card-head">
                 <div>
-                    <h3>${escapeHtml(reward.title)}</h3>
-                    <p>${escapeHtml(reward.description || "")}</p>
+                    <h3>${escapeHtml(nyanCurrencyDisplay(reward.title))}</h3>
+                    <p>${escapeHtml(nyanCurrencyDisplay(reward.description || ""))}</p>
                     ${labels.length ? `<div class="feature-inline-list">${escapeHtml(labels.join(" · "))}</div>` : ""}
                 </div>
                 <div class="feature-price">${reward.cost} 🐾</div>
@@ -377,7 +377,7 @@ function renderRewards(items) {
 }
 
 async function createRewardRequest(reward) {
-    const ok = await extConfirm(`Списать ${reward.cost} 🐾 и создать заявку на «${reward.title}»?`);
+    const ok = await extConfirm(`Списать ${reward.cost} 🐾 и создать заявку на «${nyanCurrencyDisplay(reward.title)}»?`);
     if (!ok) return;
     const status = document.getElementById("spend-status");
     if (status) status.innerHTML = `<div class="feature-status">Создаём заявку…</div>`;
@@ -807,3 +807,9 @@ buildFeatureUI();
 setTimeout(() => {
     if (tgExt?.initData) loadSpendData();
 }, 1200);
+
+
+// Display only: stored names and transaction history remain unchanged.
+function nyanCurrencyDisplay(value) {
+  return String(value ?? "").replace(/лапкоин/gi, word => word === word.toUpperCase() ? "НЯНКОИН" : word[0] === word[0].toUpperCase() ? "Нянкоин" : "нянкоин");
+}

@@ -231,7 +231,7 @@ def buy(payload: BuyRequest, x_telegram_init_data: str | None = Header(default=N
         if user is None:
             raise HTTPException(status_code=404, detail="Сначала откройте основной Nyan Wallet")
         if user.balance < item.price:
-            raise HTTPException(status_code=409, detail=f"Недостаточно лапкоинов: нужно {item.price} 🐾, у вас {user.balance} 🐾")
+            raise HTTPException(status_code=409, detail=f"Недостаточно нянкоинов: нужно {item.price} 🐾, у вас {user.balance} 🐾")
         user.balance -= item.price
         item.sold += 1
         core.apply_telegram_profile(user, telegram, now)
@@ -322,3 +322,4 @@ def register_black_market(app) -> None:
     _seed()
     app.include_router(router)
     _REGISTERED = True
+

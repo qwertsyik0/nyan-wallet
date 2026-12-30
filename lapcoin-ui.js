@@ -27,7 +27,7 @@
     const img = document.createElement("img");
     img.className = "nyan-lapcoin-icon";
     img.src = url;
-    img.alt = "лапкоин";
+    img.alt = "нянкоин";
     img.width = 22;
     img.height = 22;
     img.decoding = "async";
@@ -70,7 +70,7 @@
       for (const attribute of ["placeholder", "title", "aria-label"]) {
         const value = element.getAttribute(attribute);
         if (value && value.includes(TOKEN)) {
-          element.setAttribute(attribute, value.split(TOKEN).join("лапкоинов"));
+          element.setAttribute(attribute, value.split(TOKEN).join("нянкоинов"));
         }
       }
     }
@@ -137,3 +137,4 @@
   }
   window.NyanLapcoin = Object.freeze({ imageUrl: url });
 })();
+

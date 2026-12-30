@@ -14,8 +14,8 @@ _REGISTERED = False
 OWNER_SILENT_AUDIT_ACTIONS = frozenset({"task_approved"})
 
 ACTION_LABELS = {
-    "owner_grant": "Начисление лапкоинов",
-    "owner_debit": "Списание лапкоинов",
+    "owner_grant": "Начисление нянкоинов",
+    "owner_debit": "Списание нянкоинов",
     "promo_created": "Создан промокод",
     "promo_toggled": "Изменён статус промокода",
     "promo_limit_changed": "Изменён лимит промокода",
@@ -62,3 +62,4 @@ def register_instant_notifications() -> None:
 
     event.listen(AdminAudit, "after_insert", _notify_owner_after_audit_insert)
     _REGISTERED = True
+

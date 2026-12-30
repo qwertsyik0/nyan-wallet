@@ -172,7 +172,7 @@
         const meta = balance === Infinity
           ? `Каталог открыт. «${esc(target.title)}» стоит ${target.cost} 🐾`
           : balance >= target.cost
-            ? `На «${esc(target.title)}» уже хватает лапкоинов`
+            ? `На «${esc(target.title)}» уже хватает нянкоинов`
             : `До «${esc(target.title)}» осталось ${target.cost - balance} 🐾`;
         goal.querySelector(".ny-goal-meta").innerHTML = meta;
         goal.querySelector(".ny-progress span").style.width = progress + "%";
@@ -301,7 +301,7 @@
     const shop = title.includes("скидк") || title.includes("гаранти") || title.includes("замена аккаунта") || title.includes("физический аккаунт");
     const gifts = title.includes("подарок");
     const giveaways = title.includes("билет") || title.includes("розыгрыш");
-    const boosts = title.includes("x2 лапкоин") || title.includes("vip");
+    const boosts = (title.includes("x2 лапкоин") || title.includes("x2 нянкоин")) || title.includes("vip");
     const design = title.includes("кошельк") || title.includes("фон") || title.includes("значок рядом");
     return { stars: title.includes("star"), shop, gifts, giveaways, boosts, design, limited: Boolean(limited) };
   }

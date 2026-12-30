@@ -1656,7 +1656,7 @@ def purchase_tickets_impl(session, giveaway: Giveaway, user: core.User, count: i
         total_cost = price_each * count
 
     if not core.is_owner(user.telegram_id) and user.balance < total_cost:
-        raise HTTPException(status_code=409, detail="Недостаточно лапкоинов")
+        raise HTTPException(status_code=409, detail="Недостаточно нянкоинов")
 
     participant = get_or_create_participant(session, giveaway, user, source_chat_id)
     transaction_id = None
@@ -3744,3 +3744,4 @@ def register_giveaways(app) -> None:
     app.include_router(router)
     app.add_event_handler("startup", _start_state_loop)
     _REGISTERED = True
+

@@ -30,7 +30,7 @@
         if (!isLoadingVisible() || anyAppViewVisible()) return false;
         if (loading) loading.classList.add("hidden");
         if (wallet) wallet.classList.remove("hidden");
-        if (currencyName && currencyName.textContent === "лапкоинов") {
+        if (currencyName && ["лапкоинов", "нянкоинов"].includes(currencyName.textContent)) {
             currencyName.textContent = "данные временно недоступны";
         }
         bootstrapMaintenanceRecoveryNeeded = false;
@@ -202,3 +202,4 @@
         void checkMaintenance(false);
     });
 })();
+

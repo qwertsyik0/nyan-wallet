@@ -34,7 +34,7 @@
   tg?.expand?.();
 
   function auth() { return Boolean(tg?.initData); }
-  function price(value) { return Number(value).toLocaleString('ru-RU') + ' лапкоинов'; }
+  function price(value) { return Number(value).toLocaleString('ru-RU') + ' нянкоинов'; }
   function priceNode(value) {
     const node = document.createElement('span');
     node.className = 'price-value';
@@ -104,7 +104,7 @@
     const note = $('dialog-note');
     const available = auth() && live() && !state?.blocked && !item.purchased && item.remaining > 0 && state?.balance != null && state.balance >= item.price;
     button.disabled = !available || busy;
-    button.textContent = busy ? 'проверяем покупку…' : item.purchased ? 'уже куплено' : !live() ? 'лавка пока закрыта' : item.remaining <= 0 ? 'раскуплено' : !auth() ? 'открыть в Telegram' : state?.balance == null ? 'нет кошелька' : state.balance < item.price ? 'не хватает лапкоинов' : 'купить за ' + price(item.price);
+    button.textContent = busy ? 'проверяем покупку…' : item.purchased ? 'уже куплено' : !live() ? 'лавка пока закрыта' : item.remaining <= 0 ? 'раскуплено' : !auth() ? 'открыть в Telegram' : state?.balance == null ? 'нет кошелька' : state.balance < item.price ? 'не хватает нянкоинов' : 'купить за ' + price(item.price);
     if (available && !busy) {
       button.textContent = 'купить за ';
       button.append(priceNode(item.price));
@@ -353,3 +353,4 @@
     await refresh();
   })();
 })();
+

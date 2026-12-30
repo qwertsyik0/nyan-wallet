@@ -146,7 +146,7 @@
     $("fortune-result").hidden = false;
     $("fortune-prize").textContent = `+${spin.reward} 🐾`;
     $("fortune-result-description").textContent = spin.reward
-      ? "Лапкоины уже начислены на твой кошелёк."
+      ? "Нянкоины уже начислены на твой кошелёк."
       : (zeroDay ? "Специальный режим: сегодня каждое вращение приносит 0 🐾." : "В этот раз без награды. Возвращайся завтра!");
   }
 
@@ -270,3 +270,4 @@
 
   initialize();
 })();
+

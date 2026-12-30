@@ -199,7 +199,7 @@
       input('Telegram ID получателя', 'number', 'nyan-vip-admin-user', '123456789'),
       input('ID события / заказа', 'text', 'nyan-vip-admin-key', 'gift_2026_001'),
       input('Название подарка / розыгрыша', 'text', 'nyan-vip-admin-title', 'VIP подарок'),
-      input('Лапкоины за подарок (0 для предмета)', 'number', 'nyan-vip-admin-amount', '0'),
+      input('Нянкоины за подарок (0 для предмета)', 'number', 'nyan-vip-admin-amount', '0'),
     );
     const actions = elem('div', 'nyan-vip-plus-admin-actions');
     actions.append(
@@ -376,3 +376,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true});
   else init();
 })();
+

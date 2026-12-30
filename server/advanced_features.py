@@ -474,14 +474,14 @@ def tx_notification(mapper, connection, target: core.Transaction) -> None:
     amount = int(target.amount)
     desc = target.description or ""
     data = {
-        "owner_grant": ("Начисление лапкоинов", f"+{amount} 🐾"),
-        "owner_debit": ("Списание лапкоинов", f"Списано {abs(amount)} 🐾"),
+        "owner_grant": ("Начисление нянкоинов", f"+{amount} 🐾"),
+        "owner_debit": ("Списание нянкоинов", f"Списано {abs(amount)} 🐾"),
         "promo": ("Промокод активирован", f"+{amount} 🐾"),
         "reward_request": ("Заявка создана", desc or "Создана заявка на приз"),
-        "reward_refund": ("Возврат лапкоинов", f"+{amount} 🐾 возвращено"),
+        "reward_refund": ("Возврат нянкоинов", f"+{amount} 🐾 возвращено"),
         "referral_inviter": ("Реферальный бонус", f"+{amount} 🐾 за приглашённого пользователя"),
         "referral_invitee": ("Реферальный бонус", f"+{amount} 🐾 за приглашение"),
-        "mass_grant": ("Начисление лапкоинов", f"+{amount} 🐾"),
+        "mass_grant": ("Начисление нянкоинов", f"+{amount} 🐾"),
     }.get(target.operation_type)
     if not data:
         return
@@ -1047,4 +1047,5 @@ def register_advanced_features(app) -> None:
     else:
         print("Nyan Wallet event announcement worker disabled by configuration")
     _REGISTERED = True
+
 

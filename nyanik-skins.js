@@ -51,7 +51,7 @@
     section.style.setProperty("--skin-image", `url("${image}")`);
     section.setAttribute("role","img");
     section.setAttribute("aria-label",`Предпросмотр карточки Nyan Wallet с фоном «${title}»`);
-    section.innerHTML = '<div class="wallet-top"><div class="wallet-brand"><div class="wallet-mark" aria-hidden="true">🐾</div><div><div class="preview-name">Nyan Wallet</div><div class="preview-type">карта экосистемы Нян</div></div></div><span class="preview-status">Участник Нян</span></div><div class="wallet-middle"><div class="preview-label">ваш баланс</div><div class="preview-amount">2 450 <span>🐾</span></div><div class="preview-units">лапкоинов</div></div><div class="wallet-bottom"><div><div class="detail-label">номер кошелька</div><div class="preview-number">NYAN 0000 0000 0000</div></div><div class="wallet-owner"><div class="detail-label">владелец</div><div class="preview-holder">пользователь</div></div></div>';
+    section.innerHTML = '<div class="wallet-top"><div class="wallet-brand"><div class="wallet-mark" aria-hidden="true">🐾</div><div><div class="preview-name">Nyan Wallet</div><div class="preview-type">карта экосистемы Нян</div></div></div><span class="preview-status">Участник Нян</span></div><div class="wallet-middle"><div class="preview-label">ваш баланс</div><div class="preview-amount">2 450 <span>🐾</span></div><div class="preview-units">нянкоинов</div></div><div class="wallet-bottom"><div><div class="detail-label">номер кошелька</div><div class="preview-number">NYAN 0000 0000 0000</div></div><div class="wallet-owner"><div class="detail-label">владелец</div><div class="preview-holder">пользователь</div></div></div>';
     return section;
   }
 
@@ -174,3 +174,4 @@
   refresh(true);
   window.setInterval(() => {if (document.visibilityState === "visible" && $("confirm-modal").hidden) refresh(true);},45000);
 })();
+

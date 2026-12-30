@@ -174,7 +174,7 @@ def owner_issue_vip_grant(
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:_-]{2,95}", key) or not title:
         raise HTTPException(status_code=422, detail="Неверный код или название события")
     if payload.kind == "raffle" and payload.amount:
-        raise HTTPException(status_code=422, detail="Допуск к розыгрышу не начисляет лапкоины")
+        raise HTTPException(status_code=422, detail="Допуск к розыгрышу не начисляет нянкоины")
     with core.SessionLocal.begin() as session:
         user = session.scalar(select(core.User).where(core.User.telegram_id == payload.telegram_id).with_for_update())
         if user is None:
@@ -348,3 +348,4 @@ def register_vip_plus(app) -> None:
     ], checkfirst=True)
     app.include_router(router)
     _REGISTERED = True
+

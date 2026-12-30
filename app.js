@@ -836,11 +836,11 @@ function applyUserState(user) {
 
     if (user.unlimited_balance) {
         balanceEl.textContent = "∞";
-        currencyNameEl.textContent = "лапкоинов · владелец";
+        currencyNameEl.textContent = "нянкоинов · владелец";
         ownerButton.hidden = false;
     } else {
         balanceEl.textContent = user.balance ?? 0;
-        currencyNameEl.textContent = "лапкоинов";
+        currencyNameEl.textContent = "нянкоинов";
         ownerButton.hidden = true;
     }
 }
@@ -1169,3 +1169,4 @@ async function loadOwnerSurveyResults() {
 }
 
 loadWallet();
+

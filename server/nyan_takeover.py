@@ -358,7 +358,7 @@ def buy(payload: PurchaseRequest, x_telegram_init_data: str | None = Header(defa
             raise HTTPException(409, "Товар закончился")
         user = session.scalar(select(core.User).where(core.User.telegram_id == uid).with_for_update())
         if not user or user.balance < listing.price:
-            raise HTTPException(409, "Недостаточно лапкоинов")
+            raise HTTPException(409, "Недостаточно нянкоинов")
         _, title, _, _, _, kind, asset = BY_SKU[payload.sku]
         stamp = now()
         user.balance -= listing.price
@@ -444,3 +444,4 @@ def register_nyan_takeover(app) -> None:
     _seed()
     app.include_router(router)
     _REGISTERED = True
+

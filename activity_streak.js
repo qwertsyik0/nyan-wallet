@@ -215,7 +215,7 @@
             <div class="activity-streak-top">
                 <div>
                     <div class="activity-streak-title">Серия активности</div>
-                    <div class="activity-streak-subtitle">заходи каждый день и получай лапкоины</div>
+                    <div class="activity-streak-subtitle">заходи каждый день и получай нянкоины</div>
                 </div>
                 <div class="activity-streak-flame">🔥</div>
             </div>
@@ -299,3 +299,4 @@
         start();
     }
 })();
+

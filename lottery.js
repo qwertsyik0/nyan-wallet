@@ -157,7 +157,7 @@
     if (round.status === "active") actions.append(button("закрыть приём", () => ownerAct(round, "close", "Закрыть приём билетов? В автоматическом режиме призы будут начислены сразу.")));
     if (round.status === "closed" && round.mode === "manual") actions.append(button("выбрать победителей", () => review(round), "lottery-confirm"));
     if (["draft", "active", "closed"].includes(round.status) && !round.reserved_winners.length) {
-      actions.append(button("отменить и вернуть 🐾", () => ownerAct(round, "cancel", "Отменить тираж? Все потраченные на билеты лапкоины вернутся участникам."), "lottery-danger"));
+      actions.append(button("отменить и вернуть 🐾", () => ownerAct(round, "cancel", "Отменить тираж? Все потраченные на билеты нянкоины вернутся участникам."), "lottery-danger"));
     }
     if (round.status === "drawn") actions.append(el("span", "lottery-note", `${round.reserved_winners.length} победителей · продажи ${price(round.gross_sales)}`));
     if (["drawn", "cancelled"].includes(round.status)) {
@@ -257,7 +257,7 @@
     $("lottery-save").textContent = "сохранить черновик";
     $("lottery-form").reset();
     $("lottery-title").value = "Счастливый билет Няника";
-    $("lottery-description").value = "Купи билет и попробуй выиграть лапкоины!";
+    $("lottery-description").value = "Купи билет и попробуй выиграть нянкоины!";
     $("lottery-limit").value = "20";
     $("lottery-tier-fields").replaceChildren();
     $("lottery-prize-fields").replaceChildren();
@@ -355,7 +355,7 @@
       }
       const actions = el("div", "lottery-review-actions");
       actions.append(button("подтвердить и выдать призы", () => ownerAct(r, "finalize",
-        "Начислить лапкоины назначенным победителям? После подтверждения выбор изменить нельзя."), "lottery-confirm"));
+        "Начислить нянкоины назначенным победителям? После подтверждения выбор изменить нельзя."), "lottery-confirm"));
       area.append(actions);
       $("lottery-review").scrollIntoView({behavior:"smooth",block:"start"});
     });
@@ -382,3 +382,4 @@
   reset();
   load();
 })();
+

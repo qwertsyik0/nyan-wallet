@@ -456,7 +456,7 @@ def transfer_lapcoins(tg_user: dict[str, Any], payload: TransferRequest, *, paym
                 if payment_token: payment_guard(session, payment_token, sender_id, payload)
                 recipient_id = resolve_recipient_id(session, payload.recipient)
                 if recipient_id == sender_id:
-                    raise HTTPException(status_code=400, detail="Нельзя перевести лапкоины самому себе")
+                    raise HTTPException(status_code=400, detail="Нельзя перевести нянкоины самому себе")
 
                 existing = existing_idempotent_transfer(session, sender_id, payload.idempotency_key)
                 if existing is not None:
@@ -482,7 +482,7 @@ def transfer_lapcoins(tg_user: dict[str, Any], payload: TransferRequest, *, paym
                 if not core.is_owner(sender_id) and int(sender.balance) < payload.amount:
                     raise HTTPException(
                         status_code=409,
-                        detail=f"Недостаточно лапкоинов. Доступно: {sender.balance} 🐾.",
+                        detail=f"Недостаточно нянкоинов. Доступно: {sender.balance} 🐾.",
                     )
 
                 if not core.is_owner(sender_id):
@@ -742,4 +742,5 @@ def register_transfers(app) -> None:
 
     app.include_router(router)
     _REGISTERED = True
+
 

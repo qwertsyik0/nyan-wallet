@@ -34,7 +34,7 @@
     completeScreen.hidden = false;
     completeCopy.textContent = previous
       ? 'Ты уже голосовал(а). Твой выбор сохранён, награда начислена ранее.'
-      : 'Спасибо! Твой выбор учтён, лапкоины начислены.';
+      : 'Спасибо! Твой выбор учтён, нянкоины начислены.';
     completeReward.textContent = previous ? 'ГОЛОС УЧТЁН' : '+100 🐾';
     message('');
     telegramLink.hidden = true;
@@ -134,3 +134,4 @@
 
   if (initData) void checkStatus();
 })();
+

@@ -372,7 +372,7 @@
       '<div class="nyg-meta">' + ranks + '</div><div class="nyg-actions">' + controls + '</div><div id="nyg-owner-status" class="nyg-message"></div></section>' +
       (results ? '<section class="nyg-card"><div class="nyg-title">Результаты</div><div class="nyg-results">' + results + '</div></section>' : "") +
       '<section class="nyg-card"><div class="nyg-title">Ручное управление</div><div class="nyg-search"><input id="nyg-manual-target" placeholder="Telegram ID или @username">' +
-      '<button type="button" id="nyg-manual-add">+1 билет</button></div><div class="nyg-message">Ручные билеты не списывают лапкоины.</div></section>' +
+      '<button type="button" id="nyg-manual-add">+1 билет</button></div><div class="nyg-message">Ручные билеты не списывают нянкоины.</div></section>' +
       '<section class="nyg-card"><div class="nyg-title">Участники</div><div class="nyg-search"><input id="nyg-participant-search" placeholder="Поиск по username или Telegram ID"></div>' +
       '<div id="nyg-participant-list">' + ((d.participants || []).map(participantHtml).join("") || '<div class="nyg-message">Пока нет участников</div>') + '</div></section>';
   }
@@ -396,7 +396,7 @@
       b.addEventListener("click", async function () {
         const a = b.dataset.oa; let body = null;
         if (a === "cancel") {
-          if (!(await ask("Отменить розыгрыш? Все потраченные лапкоины будут возвращены."))) return;
+          if (!(await ask("Отменить розыгрыш? Все потраченные нянкоины будут возвращены."))) return;
           if (!(await ask("Точно отменить розыгрыш? Это действие закроет участие."))) return;
         }
         if (a === "annul") { const r = promptText("Причина аннулирования результатов"); if (!r) return; body = { reason: r }; }
@@ -471,8 +471,8 @@
               method:"POST", body:JSON.stringify({target:target,reason:r,refund_paid:Boolean(refund)})
             });
           } else if (a === "refund") {
-            const raw = promptText("Сколько лапкоинов вернуть?"); if (!raw) return;
-            const amount = Number(raw); if (!Number.isInteger(amount) || amount <= 0) throw new Error("Введите целое количество лапкоинов");
+            const raw = promptText("Сколько нянкоинов вернуть?"); if (!raw) return;
+            const amount = Number(raw); if (!Number.isInteger(amount) || amount <= 0) throw new Error("Введите целое количество нянкоинов");
             const r = promptText("Причина возврата", "Ручной возврат"); if (!r) return;
             await api("/api/owner/giveaways/" + encodeURIComponent(id) + "/participants/refund", {
               method:"POST", body:JSON.stringify({target:target,amount:amount,reason:r})
@@ -660,3 +660,4 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, {once:true});
   else start();
 })();
+
