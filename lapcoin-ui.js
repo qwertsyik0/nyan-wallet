@@ -8,7 +8,7 @@
 
   const TOKEN = "\uD83D\uDC3E";
   const script = document.currentScript;
-  const url = new URL("./assets/lapcoin/lapcoin.webp", script?.src || location.href).href;
+  const url = new URL("./assets/lapcoin/lapcoin.webp?v=nyancoin20261231", script?.src || location.href).href;
   const OMIT = new Set([
     "SCRIPT", "STYLE", "NOSCRIPT", "TITLE", "TEXTAREA",
     "OPTION", "PRE", "CODE", "SVG", "CANVAS",

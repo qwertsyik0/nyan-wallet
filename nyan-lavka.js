@@ -44,7 +44,7 @@
     amount.textContent = value == null ? '—' : Number(value).toLocaleString('ru-RU');
     const coin = document.createElement('img');
     coin.className = 'currency-icon';
-    coin.src = './assets/lapcoin/lapcoin.webp';
+    coin.src = './assets/lapcoin/lapcoin.webp?v=nyancoin20261231';
     coin.alt = '';
     coin.setAttribute('aria-hidden', 'true');
     coin.width = 28;
