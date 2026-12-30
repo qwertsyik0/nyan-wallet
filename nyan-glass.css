@@ -1,0 +1,94 @@
+/* Nyan Wallet • pastel glass */
+:root {
+  --ng-ink: #682342;
+  --ng-muted: #87546d;
+  --ng-accent: #a52e62;
+  --ng-edge: rgba(180, 102, 143, .25);
+  --ng-surface: linear-gradient(145deg, rgba(255,255,255,.92), rgba(255,237,247,.72) 58%, rgba(244,232,255,.65));
+  --ng-shadow: 0 12px 32px rgba(116,44,86,.10), inset 0 1px 0 rgba(255,255,255,.95);
+}
+html { background: #faeaf3; }
+body {
+  color: var(--ng-ink);
+  background:
+    radial-gradient(ellipse at 4% 4%, rgba(255,255,255,.95), transparent 33%),
+    radial-gradient(ellipse at 98% 17%, rgba(248,168,210,.48), transparent 38%),
+    radial-gradient(ellipse at 2% 55%, rgba(210,193,248,.42), transparent 40%),
+    radial-gradient(ellipse at 90% 92%, rgba(255,215,221,.75), transparent 40%),
+    linear-gradient(155deg,#fff3f8,#f7e7f2 54%,#f0e9fb) !important;
+  background-attachment: fixed !important;
+  min-height: 100vh;
+}
+body .app { padding-bottom: max(32px, env(safe-area-inset-bottom, 0px)); }
+body .logo { color: #962752; letter-spacing: -.045em; }
+body .username, body .balance-label, body .wallet-card-type { color: var(--ng-muted); }
+body :is(.balance-card,.balance-card.is-owner) {
+  background:
+    radial-gradient(ellipse at 95% 0%,rgba(255,255,255,.95),transparent 38%),
+    radial-gradient(ellipse at 0% 100%,rgba(215,193,255,.65),transparent 48%),
+    linear-gradient(125deg,#fff5fa 0%,#f9cfe5 43%,#edd7f9 73%,#ffe8ef 100%) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  border-radius: 30px !important;
+  box-shadow: 0 20px 46px rgba(142,54,104,.19), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(164,76,125,.2) !important;
+  backdrop-filter: blur(18px);
+}
+body :is(.balance-card,.balance-card.is-owner)::before {
+  width: 220px; height: 220px; right: -78px; top: -105px;
+  border: 22px solid rgba(255,255,255,.32);
+  box-shadow: 0 0 0 16px rgba(255,255,255,.13);
+}
+body .wallet-card-mark, body .wallet-status, body .username {
+  background: linear-gradient(145deg,rgba(255,255,255,.9),rgba(255,233,246,.65));
+  border-color: rgba(255,255,255,.85);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 14px rgba(125,48,92,.08);
+}
+body .balance-card.is-owner .wallet-status {
+  color: white; background: linear-gradient(135deg,#a72e64,#793b85);
+}
+body .balance { color: #712247; text-shadow: 0 1px 0 rgba(255,255,255,.8); }
+body :is(.nyan-home-panel,.nyan-home-today-card,.nyan-home-more-button,
+ .nyan-home-elections,.ny-section,.ny-stat,.ny-quick button,.earn-card,
+ .promo-card,.transaction-row,.wallet-card-mark,.nyan-admin-toggle,
+ .nyan-home-v2 button,.card,.panel,.section-card,.task-card,.achievement-card,
+ .vip-card,.profile-card,.subpage-header) {
+  border: 1px solid var(--ng-edge) !important;
+  border-radius: 20px !important;
+  background: var(--ng-surface) !important;
+  box-shadow: var(--ng-shadow) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+body :is(.nyan-home-panel,.ny-section,.panel,.section-card) { border-radius: 25px !important; }
+body :is(.nyan-home-panel-title,.nyan-home-today-value,.ny-section-title,.ny-stat-value) { color: var(--ng-ink); }
+body :is(.nyan-home-panel-note,.nyan-home-today-meta,.nyan-home-today-kicker,.ny-stat-label) { color: var(--ng-muted); }
+body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select) {
+  color: var(--ng-ink);
+  background: rgba(255,255,255,.76) !important;
+  border: 1px solid var(--ng-edge) !important;
+  border-radius: 15px !important;
+  box-shadow: inset 0 1px 3px rgba(111,38,78,.06), 0 2px 8px rgba(111,38,78,.04);
+}
+body :is(input,textarea)::placeholder { color: #90667c; }
+body :is(button,a,input,textarea,select):focus-visible {
+  outline: 2px solid #a52e62 !important; outline-offset: 3px;
+}
+body :is(.primary-action,.primary-button,.btn-primary,.nyan-primary) {
+  background: linear-gradient(125deg,#b73570,#a74488 55%,#80539c) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255,255,255,.45) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 8px 20px rgba(150,47,105,.24), inset 0 1px 0 rgba(255,255,255,.3) !important;
+}
+body :is(.ny-progress,.nyan-home-tasks-track) { background: rgba(153,81,126,.15); }
+body :is(.ny-progress,.nyan-home-tasks-track)>span {
+  background: linear-gradient(90deg,#d95b98,#a74c9e,#8866bb) !important;
+}
+@supports not (backdrop-filter: blur(1px)) {
+  body :is(.nyan-home-panel,.ny-section,.panel,.section-card) { background-color: #fff2f8; }
+}
+@media (max-width: 380px) {
+  body :is(.balance-card,.balance-card.is-owner) { border-radius: 24px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body *, body *::before, body *::after { scroll-behavior: auto !important; }
+}
