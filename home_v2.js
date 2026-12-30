@@ -11,11 +11,8 @@
     ["profile", "◇", "Профиль", "adv-profile-button"],
     ["notifications", "◌", "Уведомления", "adv-notifications-button"],
     ["giveaways", "✦", "Розыгрыши", "nyg-my-button"],
-    ["lottery", "🎫", "Лотерея", "nyan-lottery-link"],
-    ["fortune", "🎡", "Колесо фортуны", "nyan-fortune-link"],
     ["purchases", "▤", "Покупки", "nyg-my-purchases-button"],
     ["appeals", "✉", "Обращения", "appeals-button"],
-    ["studio", "✳", "Интерактивы", "nyan-studio-link"],
   ];
 
   let scheduled = false;
@@ -113,18 +110,6 @@
         const button = event.target.closest("[data-home-target]");
         if (!button) return;
         const target = button.dataset.homeTarget;
-        if (target === "nyan-studio-link") {
-          window.location.assign("./interactive-builder.html");
-          return;
-        }
-        if (target === "nyan-lottery-link") {
-          window.location.assign("./lottery.html");
-          return;
-        }
-        if (target === "nyan-fortune-link") {
-          window.location.assign("./fortune.html");
-          return;
-        }
         if (target) proxyClick(target);
       });
     }
@@ -196,7 +181,7 @@
       if (!homeButton) continue;
       // Never offer a dead action before its original handler exists.
       const hide = !proxy || proxy.hidden || proxy.disabled;
-      const unavailable = ["nyan-studio-link", "nyan-lottery-link", "nyan-fortune-link"].includes(target) ? false : hide;
+      const unavailable = hide;
       if (homeButton.hidden !== Boolean(unavailable)) homeButton.hidden = Boolean(unavailable);
     }
 

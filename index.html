@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Nyan Wallet</title>
 
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js?nyanretired=20261231"></script>
     <script>
       (() => {
         const tg = window.Telegram?.WebApp;
@@ -152,34 +152,16 @@
           return;
         }
 
-        if (["studio", "interactive_builder", "interactive-builder"].includes(startParam)) {
-          const target = new URL("./interactive-builder.html", window.location.href);
-          const current = new URL(window.location.href);
-          for (const [key, value] of current.searchParams.entries()) {
-            if (!["startapp", "tgWebAppStartParam"].includes(key)) target.searchParams.set(key, value);
-          }
           if (current.hash) target.hash = current.hash;
           window.location.replace(target.toString());
           return;
         }
 
-        if (["lottery", "nyan_lottery"].includes(startParam)) {
-          const target = new URL("./lottery.html", window.location.href);
-          const current = new URL(window.location.href);
-          for (const [key, value] of current.searchParams.entries()) {
-            if (!["startapp", "tgWebAppStartParam"].includes(key)) target.searchParams.set(key, value);
-          }
           if (current.hash) target.hash = current.hash;
           window.location.replace(target.toString());
           return;
         }
 
-        if (["fortune", "wheel", "nyan_fortune"].includes(startParam)) {
-          const target = new URL("./fortune.html", window.location.href);
-          const current = new URL(window.location.href);
-          for (const [key, value] of current.searchParams.entries()) {
-            if (!["startapp", "tgWebAppStartParam"].includes(key)) target.searchParams.set(key, value);
-          }
           if (current.hash) target.hash = current.hash;
           window.location.replace(target.toString());
           return;
@@ -350,7 +332,7 @@
     <link rel="stylesheet" href="./achievements-hall.css?v=20261202-lastday-round1">
     <link rel="stylesheet" href="./nyan-glitch-wallet.css?v=20261107-owner-glitch1">
     <link rel="stylesheet" href="./nyan-loading.css?v=20261117-video-fullscreen3">
-  <script defer src="./lapcoin-ui.js?v=20261116-newcoin1&nyancoin=nyancoin20261231t2&nyanwords=nyancoinwords20261231v3"></script>
+  <script defer src="./lapcoin-ui.js?v=20261116-newcoin1&nyancoin=nyancoin20261231t2&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
 </head>
 <body>
 
@@ -624,39 +606,39 @@
   syncPlayback();
 })();
 </script>
-<script src="./network.js?v=20261031-cloudflare-api1"></script>
-<script src="./ban_notice.js?v=20261031-cloudflare-api1"></script>
-<script src="./wallet_launch_recovery_20261019.js?v=20261025-no-abort1"></script>
-<script src="./app.js?v=20261122-rarewallet1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./owner_permissions.js?v=20261031-cloudflare-api1"></script>
-<script src="./antifraud.js?v=20261031-cloudflare-api1"></script>
-<script src="./daily_tasks.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./daily_tasks_hardening.js?v=20260921-2"></script>
-<script id="activity-streak-script" src="./activity_streak.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./transfer.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3"></script>
-<script type="module" src="./features.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./purchase_toast.js?v=20260917-1"></script>
-<script type="module" src="./advanced_features.js?v=20261126-plus2&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./referral_ui_fix.js?v=20261107-game-route-fix1"></script>
-<script type="module" src="./achievements.js?v=20261202-lastday1&nyancoin=nyancoin20261231t2"></script>
-<script src="./referral_share.js?v=20261031-cloudflare-api1"></script>
-<script src="./owner_holo.js?v=20260918-1"></script>
-<script src="./giveaways.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./appeals.js?v=20261122-auto-vip1"></script>
-<script src="./about.js?v=20260917-1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./privacy.js?v=20260921-1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./interface_shell.js?v=20261005-1"></script>
-<script src="./home_v2.js?v=20261125-world-card1"></script>
-<script src="./nyan_id.js?v=20261122-retire3"></script>
-<script src="./vip.js?v=20261122-vip-fetch2"></script>
-<script src="./vip-plus.js?v=20261122-auto-vip1&nyanwords=nyancoinwords20261231v3"></script>
-<script src="./finance-workspace-entry.js?v=20261031-cloudflare-api1"></script>
-<script src="./profile_overview.js?v=20261031-cloudflare-api1"></script>
-<script src="./wallet-tools-entry.js?v=20261126-1"></script>
-<script src="./world-hub-entry.js?v=1"></script>
-<script src="./wallet-plus-entry.js?v=20261126-plus2"></script>
-<script src="./last-day-entry.js?v=20261202-public1"></script>
-<script src="./final-lavka-entry.js?v=3"></script>
+<script src="./network.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./ban_notice.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./wallet_launch_recovery_20261019.js?v=20261025-no-abort1&nyanretired=20261231"></script>
+<script src="./app.js?v=20261122-rarewallet1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./owner_permissions.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./antifraud.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./daily_tasks.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./daily_tasks_hardening.js?v=20260921-2&nyanretired=20261231"></script>
+<script id="activity-streak-script" src="./activity_streak.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./transfer.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script type="module" src="./features.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./purchase_toast.js?v=20260917-1&nyanretired=20261231"></script>
+<script type="module" src="./advanced_features.js?v=20261126-plus2&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./referral_ui_fix.js?v=20261107-game-route-fix1&nyanretired=20261231"></script>
+<script type="module" src="./achievements.js?v=20261202-lastday1&nyancoin=nyancoin20261231t2&nyanretired=20261231"></script>
+<script src="./referral_share.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./owner_holo.js?v=20260918-1&nyanretired=20261231"></script>
+<script src="./giveaways.js?v=20261031-cloudflare-api1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./appeals.js?v=20261122-auto-vip1&nyanretired=20261231"></script>
+<script src="./about.js?v=20260917-1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./privacy.js?v=20260921-1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./interface_shell.js?v=20261005-1&nyanretired=20261231"></script>
+<script src="./home_v2.js?v=20261125-world-card1&nyanretired=20261231"></script>
+<script src="./nyan_id.js?v=20261122-retire3&nyanretired=20261231"></script>
+<script src="./vip.js?v=20261122-vip-fetch2&nyanretired=20261231"></script>
+<script src="./vip-plus.js?v=20261122-auto-vip1&nyanwords=nyancoinwords20261231v3&nyanretired=20261231"></script>
+<script src="./finance-workspace-entry.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./profile_overview.js?v=20261031-cloudflare-api1&nyanretired=20261231"></script>
+<script src="./wallet-tools-entry.js?v=20261126-1&nyanretired=20261231"></script>
+<script src="./world-hub-entry.js?v=1&nyanretired=20261231"></script>
+<script src="./wallet-plus-entry.js?v=20261126-plus2&nyanretired=20261231"></script>
+<script src="./last-day-entry.js?v=20261202-public1&nyanretired=20261231"></script>
+<script src="./final-lavka-entry.js?v=3&nyanretired=20261231"></script>
 </body>
 </html>
 

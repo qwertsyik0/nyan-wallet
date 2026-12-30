@@ -121,12 +121,12 @@ else:
     register_nyan_story_signup(backend_app.app)
     register_nyan_quest_signup(backend_app.app)
     register_suggestions(backend_app.app)
-    register_interactive_ideas(backend_app.app)
-    register_interactive_builder(backend_app.app)
+    pass  # retired interactive_ideas
+    pass  # retired interactive_builder
     register_profile_overview(backend_app.app)
     register_finance_analytics(backend_app.app)
-    register_lottery(backend_app.app)
-    register_fortune(backend_app.app)
+    pass  # retired lottery
+    pass  # retired fortune
     register_nyan_takeover_group(backend_app.app)
     register_nyan_takeover(backend_app.app)
     register_nyan_takeover_auction(backend_app.app)
