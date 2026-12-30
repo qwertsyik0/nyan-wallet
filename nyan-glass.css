@@ -16,7 +16,7 @@ body {
     radial-gradient(ellipse at 2% 55%, rgba(210,193,248,.42), transparent 40%),
     radial-gradient(ellipse at 90% 92%, rgba(255,215,221,.75), transparent 40%),
     linear-gradient(155deg,#fff3f8,#f7e7f2 54%,#f0e9fb) !important;
-  background-attachment: fixed !important;
+  background-attachment: scroll !important;
   min-height: 100vh;
 }
 body .app { padding-bottom: max(32px, env(safe-area-inset-bottom, 0px)); }
@@ -30,7 +30,6 @@ body :is(.balance-card,.balance-card.is-owner) {
   border: 1px solid rgba(255,255,255,.92) !important;
   border-radius: 30px !important;
   box-shadow: 0 20px 46px rgba(142,54,104,.19), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(164,76,125,.2) !important;
-  backdrop-filter: blur(18px);
 }
 body :is(.balance-card,.balance-card.is-owner)::before {
   width: 220px; height: 220px; right: -78px; top: -105px;
@@ -55,8 +54,6 @@ body :is(.nyan-home-panel,.nyan-home-today-card,.nyan-home-more-button,
   border-radius: 20px !important;
   background: var(--ng-surface) !important;
   box-shadow: var(--ng-shadow) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 body :is(.nyan-home-panel,.ny-section,.panel,.section-card) { border-radius: 25px !important; }
 body :is(.nyan-home-panel-title,.nyan-home-today-value,.ny-section-title,.ny-stat-value) { color: var(--ng-ink); }
@@ -91,4 +88,16 @@ body :is(.ny-progress,.nyan-home-tasks-track)>span {
 }
 @media (prefers-reduced-motion: reduce) {
   body *, body *::before, body *::after { scroll-behavior: auto !important; }
+}
+
+/* Lightweight glass only on home navigation buttons. */
+body .nyan-home-more-button {
+  background: linear-gradient(135deg,rgba(255,255,255,.82),rgba(255,228,244,.65),rgba(234,221,255,.68)) !important;
+  border: 1px solid rgba(255,255,255,.9) !important;
+  box-shadow: 0 3px 9px rgba(116,44,86,.09), inset 0 1px 0 rgba(255,255,255,.9) !important;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  body .nyan-home-more-button { background: linear-gradient(135deg,#fff5fa,#f2e7ff) !important; }
 }
