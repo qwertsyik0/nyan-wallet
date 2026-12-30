@@ -101,3 +101,13 @@ body .nyan-home-more-button {
 @supports not (backdrop-filter: blur(1px)) {
   body .nyan-home-more-button { background: linear-gradient(135deg,#fff5fa,#f2e7ff) !important; }
 }
+
+/* Disable blur inherited from older stylesheets. */
+body *, body *::before, body *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body .nyan-home-more-button {
+  -webkit-backdrop-filter: blur(5px) !important;
+  backdrop-filter: blur(5px) !important;
+}
