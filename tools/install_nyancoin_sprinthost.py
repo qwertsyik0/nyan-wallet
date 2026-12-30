@@ -11,24 +11,26 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-EXPECTED = '8988aad4ffc067d4e766ec773a60befd993e0b1077c80bcf40ee750ce96e1066'
+EXPECTED = '17090ae189b61be8bcbae060f93a5d610afd4ca0eea39e7fc7c93d5d791989b1'
 OLD_GIT_BLOB = '8b263ef8b93c95041b93ee73db9070f12ac2391d'
 URL = 'https://raw.githubusercontent.com/qwertsyik0/nyan-wallet/main/assets/lapcoin/lapcoin.webp'
-VERSION = 'nyancoin20261231'
+VERSION = 'nyancoin20261231t2'
 JS = ('lapcoin-ui.js', 'achievements.js', 'fortune.js', 'nyan-lavka.js')
 
 def git_blob(data):
     return hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
 
 def cache_js(text):
-    return re.sub(r'(assets/lapcoin/lapcoin\.webp)(?![?])', r'\1?v=' + VERSION, text)
+    return re.sub(r'(assets/lapcoin/lapcoin\.webp)(?:\?v=nyancoin20261231(?:t2)?)?', r'\1?v=' + VERSION, text)
 
 def cache_html(text):
     names = '|'.join(re.escape(n) for n in JS)
     pattern = r'(?P<prefix>\bsrc=["\'][^"\']*(?:' + names + r'))(?P<query>\?[^"\']*)?(?P<quote>["\'])'
     def replace(m):
         query = m.group('query') or ''
-        if 'nyancoin=' not in query:
+        if 'nyancoin=' in query:
+            query = re.sub(r'([?&]nyancoin=)[^&]*', r'\g<1>' + VERSION, query)
+        else:
             query += ('&' if query else '?') + 'nyancoin=' + VERSION
         return m.group('prefix') + query + m.group('quote')
     return re.sub(pattern, replace, text)
@@ -52,7 +54,7 @@ def main():
     for root in roots:
         asset=root/'assets/lapcoin/lapcoin.webp'
         old=asset.read_bytes()
-        if old!=data and git_blob(old)!=OLD_GIT_BLOB:
+        if old!=data and git_blob(old) not in (OLD_GIT_BLOB, '0832f22239d1a1621c9f196330f9b24863db24ed'):
             raise RuntimeError('Текущее изображение неожиданно изменено: '+str(asset))
         if old!=data: pending[asset]=data
         for name in JS:

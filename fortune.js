@@ -59,7 +59,7 @@
       // The official Lapcoin image replaces the legacy emoji in the SVG wheel.
       node("image", {
         x: cx - 16, y: cy + 12, width: 32, height: 32,
-        href: "./assets/lapcoin/lapcoin.webp?v=nyancoin20261231",
+        href: "./assets/lapcoin/lapcoin.webp?v=nyancoin20261231t2",
         preserveAspectRatio: "xMidYMid meet",
       });
     });
