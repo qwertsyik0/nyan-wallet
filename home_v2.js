@@ -4,15 +4,15 @@
   // Only one visible navigation block: the compact "Ещё" menu.
   // Existing hidden action buttons remain click targets for their original handlers.
   const MORE_ACTIONS = [
-    ["earn", "＋", "Заработать", "earn-button"],
-    ["spend", "🐾", "Потратить", "spend-button"],
-    ["transfer", "↗", "Перевести", "transfer-button"],
-    ["receive", "▣", "QR / Получить", "wallet-qr-button"],
-    ["profile", "◇", "Профиль", "adv-profile-button"],
-    ["notifications", "◌", "Уведомления", "adv-notifications-button"],
-    ["giveaways", "✦", "Розыгрыши", "nyg-my-button"],
-    ["purchases", "▤", "Покупки", "nyg-my-purchases-button"],
-    ["appeals", "✉", "Обращения", "appeals-button"],
+    ["earn", "Заработать", "earn-button"],
+    ["spend", "Потратить", "spend-button"],
+    ["transfer", "Перевести", "transfer-button"],
+    ["receive", "Получить QR", "wallet-qr-button"],
+    ["profile", "Профиль", "adv-profile-button"],
+    ["notifications", "Уведомления", "adv-notifications-button"],
+    ["giveaways", "Розыгрыши", "nyg-my-button"],
+    ["purchases", "Покупки", "nyg-my-purchases-button"],
+    ["appeals", "Обращения", "appeals-button"],
   ];
 
   let scheduled = false;
@@ -96,11 +96,11 @@
             <div class="nyan-home-panel-note">разделы Nyan Wallet</div>
           </div>
           <div class="nyan-home-more">
-            ${MORE_ACTIONS.map(([key, icon, label, target]) => `
-              <button type="button" class="nyan-home-more-button" data-home-target="${escapeHtml(target)}" data-home-secondary="${escapeHtml(key)}"><span class="nyan-home-more-icon" aria-hidden="true">${escapeHtml(icon)}</span><span class="nyan-home-more-label">${escapeHtml(label)}</span></button>
+            ${MORE_ACTIONS.map(([key, label, target]) => `
+              <button type="button" class="nyan-home-more-button" data-home-target="${escapeHtml(target)}" data-home-secondary="${escapeHtml(key)}"><span class="nyan-home-more-label">${escapeHtml(label)}</span></button>
             `).join("")}
             <button id="nyan-home-owner" class="nyan-home-more-button" type="button" data-home-target="owner-button" hidden>
-              <span class="nyan-home-more-icon" aria-hidden="true">⚙</span><span class="nyan-home-more-label">Управление</span>
+              <span class="nyan-home-more-label">Управление</span>
             </button>
           </div>
         </section>
@@ -175,7 +175,7 @@
   }
 
   function syncSecondary() {
-    for (const [, , , target] of MORE_ACTIONS) {
+    for (const [, , target] of MORE_ACTIONS) {
       const proxy = document.getElementById(target);
       const homeButton = document.querySelector(`.nyan-home-more-button[data-home-target="${target}"]`);
       if (!homeButton) continue;
