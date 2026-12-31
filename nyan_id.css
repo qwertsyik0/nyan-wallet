@@ -107,3 +107,10 @@
 .nyid-card.nyid-vip-active .nyid-edition{background:#a93d73;color:#fff7fb;border-color:#a93d73}
 .nyid-card.nyid-vip-active .nyid-card-foot b{color:#aa356e}
 .nyid-card.nyid-vip-active[data-theme="night"] .nyid-card-foot b{color:#ffe3f1}
+
+/* Nyan ID artwork */
+.nyid-id-art { display:block; width:100%; height:100%; object-fit:contain; }
+.nyid-entry-icon, .nyid-front-symbol, .nyid-brand-mark { overflow:hidden; }
+.nyid-entry-icon:has(.nyid-id-art), .nyid-front-symbol:has(.nyid-id-art), .nyid-brand-mark:has(.nyid-id-art) {
+  padding:0; background:transparent; border-color:transparent; box-shadow:none;
+}

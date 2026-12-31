@@ -212,7 +212,7 @@
       '  </header>',
       '  <div class="nyid-card" id="nyid-card" data-theme="powder" aria-label="Карточка участника Nyan Wallet">',
       '    <div class="nyid-card-top">',
-      '      <div class="nyid-brand"><span class="nyid-brand-mark" aria-hidden="true">🐾</span> NYAN WALLET</div>',
+      '      <div class="nyid-brand"><span class="nyid-brand-mark" aria-hidden="true"><img class="nyid-id-art" src="./assets/nyan-id-icon.png" alt="" aria-hidden="true"></span> NYAN WALLET</div>',
       '      <div class="nyid-edition" id="nyid-edition">КАРТА УЧАСТНИКА</div>',
       '    </div>',
       '    <div class="nyid-card-main">',
@@ -349,7 +349,7 @@
       button.type = "button";
       button.className = "nyid-profile-entry";
       button.innerHTML =
-        '<span class="nyid-entry-icon" aria-hidden="true">◇</span>' +
+        '<span class="nyid-entry-icon" aria-hidden="true"><img class="nyid-id-art" src="./assets/nyan-id-icon.png" alt="" aria-hidden="true"></span>' +
         '<span class="nyid-entry-copy"><strong>Nyan ID</strong><small>твоя персональная карточка участника</small></span>' +
         '<span class="nyid-entry-arrow" aria-hidden="true">›</span>';
       button.addEventListener("click", open);
