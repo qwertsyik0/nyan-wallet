@@ -111,3 +111,22 @@ body .nyan-home-more-button {
   -webkit-backdrop-filter: blur(5px) !important;
   backdrop-filter: blur(5px) !important;
 }
+
+/* Center labels inside the rounded More menu buttons. */
+body .nyan-home-more .nyan-home-more-button {
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 12px 14px !important;
+  min-width: 0;
+  box-sizing: border-box;
+}
+body .nyan-home-more .nyan-home-more-label {
+  display: block;
+  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+body .nyan-home-more .nyan-home-more-button { position: relative; }
+body .nyan-home-more .nyan-home-badge { position: absolute; right: 6px; top: 5px; }
