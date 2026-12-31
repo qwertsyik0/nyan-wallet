@@ -18,6 +18,9 @@ def seasonal_level(session, telegram_id):
     """), {"uid": telegram_id}).scalar_one()
     earned = int(earned)
     index = max(i for i, (_, threshold) in enumerate(LEVELS) if earned >= threshold)
+    from . import backend_app as core
+    if core.is_owner(telegram_id):
+        index = len(LEVELS) - 1
     name, threshold = LEVELS[index]
     following = LEVELS[index+1] if index+1 < len(LEVELS) else None
     return {
