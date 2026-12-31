@@ -442,51 +442,69 @@ function displayUserName(user) {
     return fullName || `ID ${user.telegram_id}`;
 }
 
+let ownerUsersLoadSequence = 0;
+
 async function loadOwnerUsers(query = ownerUserSearch?.value.trim() || "") {
     if (!currentUser?.is_owner || !tg?.initData) return;
-
+    const sequence = ++ownerUsersLoadSequence;
     ownerUsersStatus.textContent = "Загружаем…";
-    ownerUsersList.innerHTML = "";
+    ownerUsersList.replaceChildren();
 
     try {
         const response = await fetch(`${API_BASE}/api/owner/users?q=${encodeURIComponent(query)}`, {
             headers: authHeaders(),
         });
         const data = await readJson(response);
+        if (sequence !== ownerUsersLoadSequence) return;
         if (!response.ok) throw new Error(data?.detail || "Не удалось загрузить пользователей");
 
-        ownerUsersStatus.textContent = data.users.length ? `Найдено: ${data.users.length}` : "Ничего не найдено";
+        const users = Array.isArray(data.users) ? data.users : [];
+        ownerUsersStatus.textContent = users.length ? `Найдено: ${users.length}` : "Ничего не найдено";
+        let shown = 0;
+        let more = null;
+        const renderNext = () => {
+            if (sequence !== ownerUsersLoadSequence) return;
+            more?.remove();
+            const fragment = document.createDocumentFragment();
+            const end = Math.min(shown + 40, users.length);
+            for (; shown < end; shown++) {
+                const user = users[shown];
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "owner-user-row";
+                button.dataset.userId = String(user.telegram_id);
 
-        for (const user of data.users) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "owner-user-row";
-            button.dataset.userId = String(user.telegram_id);
-
-            const left = document.createElement("div");
-            left.className = "owner-user-row-main";
-
-            const name = document.createElement("div");
-            name.className = "owner-user-row-name";
-            name.textContent = displayUserName(user);
-
-            const meta = document.createElement("div");
-            meta.className = "owner-user-row-meta";
-            meta.textContent = `ID ${user.telegram_id} · ${formatDate(user.last_seen_at) || "нет активности"}`;
-
-            const balance = document.createElement("div");
-            balance.className = "owner-user-row-balance";
-            balance.textContent = user.unlimited_balance ? "∞ 🐾" : `${user.balance} 🐾`;
-
-            left.appendChild(name);
-            left.appendChild(meta);
-            button.appendChild(left);
-            button.appendChild(balance);
-            button.addEventListener("click", () => selectOwnerUser(user.telegram_id));
-            ownerUsersList.appendChild(button);
-        }
+                const left = document.createElement("div");
+                left.className = "owner-user-row-main";
+                const name = document.createElement("div");
+                name.className = "owner-user-row-name";
+                name.textContent = displayUserName(user);
+                const meta = document.createElement("div");
+                meta.className = "owner-user-row-meta";
+                meta.textContent = `ID ${user.telegram_id} · ${formatDate(user.last_seen_at) || "нет активности"}`;
+                const balance = document.createElement("div");
+                balance.className = "owner-user-row-balance";
+                balance.textContent = user.unlimited_balance ? "∞ 🐾" : `${user.balance} 🐾`;
+                left.append(name, meta);
+                button.append(left, balance);
+                button.addEventListener("click", () => selectOwnerUser(user.telegram_id));
+                fragment.appendChild(button);
+            }
+            if (shown < users.length) {
+                more = document.createElement("button");
+                more.type = "button";
+                more.className = "owner-debit-button";
+                more.textContent = `Показать ещё (${users.length - shown})`;
+                more.addEventListener("click", renderNext);
+                fragment.appendChild(more);
+            } else more = null;
+            ownerUsersList.appendChild(fragment);
+        };
+        renderNext();
     } catch (error) {
-        ownerUsersStatus.textContent = error.message || "Не удалось загрузить пользователей";
+        if (sequence === ownerUsersLoadSequence) {
+            ownerUsersStatus.textContent = error.message || "Не удалось загрузить пользователей";
+        }
     }
 }
 
