@@ -519,6 +519,8 @@ def ensure_ref_code(session: Session, telegram_id: int) -> ReferralCode:
     return row
 
 
+from .level_seasons import seasonal_level
+
 def level_data(earned: int, cfg: dict[str, int]) -> dict:
     levels = [("Новичок", 0), ("Постоянник", cfg["level_regular"]), ("VIP", cfg["level_vip"]), ("Легенда", cfg["level_legend"])]
     current = levels[0]
@@ -596,7 +598,7 @@ async def profile(x_telegram_init_data: str | None = Header(default=None, alias=
         from .vip import status_for_user as vip_profile_status
         return {
             "ok": True,
-            "level": level_data(int(earned), cfg),
+            "level": seasonal_level(session, tg["id"]) or level_data(int(earned), cfg),
             "vip": vip_profile_status(session, tg["id"]),
             "referral": {
                 "code": code.code,

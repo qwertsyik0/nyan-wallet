@@ -168,7 +168,10 @@ async function loadAdvProfile() {
 }
 
 function renderLevel(level) {
-    const html = `<div class="adv-level"><div class="adv-level-top"><div><div class="adv-level-name">${advEsc(level.name)}</div><div class="adv-sub">Заработано всего: ${level.lifetime_earned} 🐾</div></div></div><div class="adv-level-progress"><span style="width:${level.progress}%"></span></div><div class="adv-level-meta">${level.next_name ? `До уровня «${advEsc(level.next_name)}» осталось ${level.remaining} 🐾` : "Максимальный уровень"}</div></div>`;
+    const number = Math.max(1, Math.min(9, Number(level.number) || 1));
+    const earned = Number(level.season_earned ?? level.lifetime_earned) || 0;
+    const progress = Math.max(0, Math.min(100, Number(level.progress) || 0));
+    const html = `<div class="adv-level"><div class="adv-level-top"><div><div class="adv-level-name">${advEsc(level.name)}</div><div class="adv-sub">Заработано в сезоне: ${earned.toLocaleString("ru-RU")}</div></div><img src="./assets/levels/${number}.png" alt="" width="44" height="44" style="object-fit:contain;flex:none"></div><div class="adv-level-progress"><span style="width:${progress}%"></span></div><div class="adv-level-meta">${level.next_name ? `До уровня «${advEsc(level.next_name)}» осталось ${Number(level.remaining)}` : "Максимальный уровень"}</div></div>`;
     const card = document.getElementById("adv-level-card");
     if (card) card.outerHTML = `<section id="adv-level-card">${html}</section>`;
     const p = document.getElementById("adv-profile-level");
