@@ -26,6 +26,7 @@ from .nyan_id import register_nyan_id
 from .nyan_experience import register_nyan_experience
 from .activity import register_activity
 from .daily_tasks import register_daily_tasks
+from .daily_v3 import register_daily_v3
 from .daily_tasks_defaults_v2 import register_daily_tasks_defaults_v2
 from .daily_task_hooks import register_daily_task_hooks
 from .giveaways import register_giveaways
@@ -103,9 +104,9 @@ else:
     register_nyan_experience(backend_app.app)
     register_nyan_id(backend_app.app)
     register_activity(backend_app.app)
-    register_daily_tasks(backend_app.app)
-    register_daily_tasks_defaults_v2()
-    register_daily_task_hooks()
+    register_daily_v3(backend_app.app)
+    pass  # Daily v3
+    pass  # Daily v3
     register_giveaways(backend_app.app)
     register_appeals(backend_app.app)
     register_nyanik_skins_shop(backend_app.app)

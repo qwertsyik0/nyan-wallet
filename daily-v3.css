@@ -1,0 +1,30 @@
+.nd-view {
+  position:fixed; inset:0; z-index:9999; overflow:auto;
+  background:radial-gradient(ellipse at 95% 0%,#f6c6e1,transparent 45%),linear-gradient(155deg,#fff1f7,#f1e8fc);
+  color:#682342; font-family:Arial,sans-serif; overscroll-behavior:contain;
+}
+.nd-view * { box-sizing:border-box; }
+.nd-wrap { max-width:540px; margin:auto; padding:16px 16px max(24px,env(safe-area-inset-bottom)); display:grid; gap:12px; }
+.nd-header,.nd-line,.nd-streak { display:flex; align-items:center; gap:12px; }
+.nd-header { padding:14px; border:1px solid #fff; border-radius:24px; background:linear-gradient(135deg,#fff9,#f2d5f5aa); }
+.nd-header h1 { font-size:23px; margin:0; color:#852653; }
+.nd-view p { margin:4px 0; font-size:13px; line-height:1.4; color:#82546b; }
+.nd-view button { cursor:pointer; font:inherit; border:1px solid #e8bfd5; border-radius:14px; color:#79264c; background:#fff3fa; }
+.nd-view button:focus-visible { outline:2px solid #a52e62; outline-offset:2px; }
+.nd-view button:disabled { opacity:.55; cursor:default; }
+.nd-back { width:40px; height:40px; font-size:27px !important; flex:none; }
+.nd-panel { border:1px solid #e5c4d6; border-radius:21px; padding:15px; background:linear-gradient(145deg,#ffffffdc,#ffecf6bd); box-shadow:0 5px 16px #8b386311; }
+.nd-line { justify-content:space-between; }
+.nd-track { height:8px; background:#ebd5e4; border-radius:99px; overflow:hidden; margin:10px 0; }
+.nd-track span { display:block; height:100%; background:linear-gradient(90deg,#bd3979,#9864c4); border-radius:inherit; }
+.nd-icon { width:42px; height:42px; object-fit:contain; flex:none; }
+.nd-copy { flex:1; min-width:0; }
+.nd-tasks { display:grid; gap:10px; }
+.nd-task .nd-line { align-items:flex-start; }
+.nd-view .nd-claim { padding:10px 14px; margin-top:10px; width:100%; font-weight:bold; background:linear-gradient(125deg,#b73570,#88529e); color:white; border:0; }
+.nd-options { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }
+.nd-options button { flex:1; padding:9px; }
+.nd-question,.nd-done { font-weight:bold; }
+.nd-view .nd-secret { justify-self:center; display:flex; align-items:center; gap:5px; background:transparent; border:0; font-size:12px; }
+.nd-secret .nd-icon { width:22px; height:22px; opacity:.72; }
+.nd-message:empty { display:none; }
