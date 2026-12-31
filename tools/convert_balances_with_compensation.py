@@ -22,7 +22,7 @@ def main():
                 return
             if c.execute(text("SELECT 1 FROM users WHERE balance IS NULL LIMIT 1")).first():
                 raise RuntimeError("Обнаружены некорректные балансы. Изменений нет.")
-            c.execute(text("CREATE TABLE nyan_balance_backup_5_to_1 AS SELECT id, balance AS old_balance FROM users"))
+            c.execute(text("CREATE TABLE nyan_balance_backup_5_to_1 AS SELECT telegram_id, balance AS old_balance FROM users"))
             stats = c.execute(text("SELECT count(*), coalesce(sum(balance::numeric),0) FROM users")).one()
             negative = c.execute(text("SELECT count(*) FROM users WHERE balance < 0")).scalar_one()
             c.execute(text("UPDATE users SET balance = ceil(greatest(balance, 0)::numeric / 5)::integer"))
