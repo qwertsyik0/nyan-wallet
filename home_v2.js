@@ -1,6 +1,10 @@
 (() => {
   "use strict";
 
+  function setText(node, value) {
+    if (node && node.textContent !== String(value)) node.textContent = String(value);
+  }
+
   // Only one visible navigation block: the compact "Ещё" menu.
   // Existing hidden action buttons remain click targets for their original handlers.
   const MORE_ACTIONS = [
@@ -138,11 +142,11 @@
     const streak = streakNumbers?.[0]?.textContent?.trim();
     const streakStatus = normalizedText(streakCard?.querySelector(".activity-streak-status"));
 
-    if (streakValue) streakValue.textContent = streak ? `${streak} дн.` : "…";
+    if (streakValue) setText(streakValue, streak ? `${streak} дн.` : "…");
     if (streakMeta) {
-      streakMeta.textContent = streakStatus
+      setText(streakMeta, streakStatus
         ? streakStatus.replace(/Всего входов:.*/i, "").trim().slice(0, 72)
-        : "заходите каждый день";
+        : "заходите каждый день");
     }
 
     const summary = document.getElementById("daily-tasks-summary")?.textContent?.trim();
@@ -155,14 +159,14 @@
     const total = counts ? Number(counts[2]) : taskRows.length;
 
     if (taskValue) {
-      taskValue.textContent = loaded ? (summary || (total ? `${completed} из ${total}` : "0 из 0")) : "…";
+      setText(taskValue, loaded ? (summary || (total ? `${completed} из ${total}` : "0 из 0")) : "…");
     }
 
     if (taskMeta) {
-      if (!loaded) taskMeta.textContent = /загружаем/i.test(emptyLabel) || !taskList ? "загружаем задания" : "данные временно недоступны";
-      else if (!total) taskMeta.textContent = "заданий пока нет";
-      else if (completed >= total) taskMeta.textContent = "всё выполнено";
-      else taskMeta.textContent = `осталось ${Math.max(0, total - completed)}`;
+      if (!loaded) setText(taskMeta, /загружаем/i.test(emptyLabel) || !taskList ? "загружаем задания" : "данные временно недоступны");
+      else if (!total) setText(taskMeta, "заданий пока нет");
+      else if (completed >= total) setText(taskMeta, "всё выполнено");
+      else setText(taskMeta, `осталось ${Math.max(0, total - completed)}`);
     }
 
     // Read the real task summary; never invent progress while tasks are unavailable.
@@ -188,13 +192,16 @@
     const unreadSource = document.getElementById("adv-unread-badge");
     const notifications = document.querySelector('[data-home-secondary="notifications"]');
     if (notifications) {
-      notifications.querySelector(".nyan-home-badge")?.remove();
       const unread = normalizedText(unreadSource);
-      if (unread && unread !== "0") {
-        const badge = document.createElement("span");
-        badge.className = "nyan-home-badge";
-        badge.textContent = unread;
-        notifications.appendChild(badge);
+      let badge = notifications.querySelector(".nyan-home-badge");
+      if (!unread || unread === "0") badge?.remove();
+      else {
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "nyan-home-badge";
+          notifications.appendChild(badge);
+        }
+        setText(badge, unread);
       }
     }
 
@@ -216,7 +223,7 @@
 
     if (count <= 4) {
       toggle?.remove();
-      history.classList.remove("nyan-history-expanded");
+      if (history.classList.contains("nyan-history-expanded")) history.classList.remove("nyan-history-expanded");
       return;
     }
 
@@ -226,13 +233,13 @@
       toggle.className = "nyan-history-toggle";
       toggle.addEventListener("click", () => {
         const expanded = history.classList.toggle("nyan-history-expanded");
-        toggle.textContent = expanded ? "Свернуть" : `Показать все (${count})`;
+        setText(toggle, expanded ? "Свернуть" : `Показать все (${count})`);
       });
       history.appendChild(toggle);
     }
 
     if (!history.classList.contains("nyan-history-expanded")) {
-      toggle.textContent = `Показать все (${count})`;
+      setText(toggle, `Показать все (${count})`);
     }
   }
 
