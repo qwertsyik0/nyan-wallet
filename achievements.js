@@ -110,7 +110,7 @@ function buildAchievementsUI() {
     panel.className = "adv-panel ach-profile-entrance";
     panel.innerHTML = `
       <button type="button" id="ach-open-hall" class="ach-hall-entry">
-        <span class="ach-entry-icon">${achIcon("medal")}</span>
+        <span class="ach-entry-icon"><img src="./assets/nyan-achievements-icon.png" alt="" aria-hidden="true" width="38" height="38" style="display:block;object-fit:contain"></span>
         <span class="ach-entry-copy"><strong>Зал достижений</strong><small id="ach-entry-sub">Все ваши значки и награды</small></span>
         <span class="ach-entry-arrow" aria-hidden="true">›</span>
       </button>`;
