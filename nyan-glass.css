@@ -160,3 +160,49 @@ body .subpage-header .back-button { flex: 0 0 44px; }
 @media (max-width: 360px) {
   body .subpage-header { padding: 12px 14px !important; }
 }
+
+
+/* Owner management uses solid controls to reduce rendering work. */
+html body :is(#owner-view, #owner-appeals-view) :is(button, input[type="button"], input[type="submit"], [role="button"]) {
+  background: #f8e6ef !important;
+  color: #702447 !important;
+  border: 1px solid #dcb6ca !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  text-shadow: none !important;
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+html body :is(#owner-view, #owner-appeals-view) :is(button, [role="button"]) :is(span, svg) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html body :is(#owner-view, #owner-appeals-view) :is(button, [role="button"])::before,
+html body :is(#owner-view, #owner-appeals-view) :is(button, [role="button"])::after {
+  background: none !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+html body #owner-view :is(.owner-grant-button, #owner-promo-create, #owner-grant) {
+  background: #922954 !important;
+  color: #fff !important;
+  border-color: #922954 !important;
+}
+html body #owner-view .owner-debit-button {
+  background: #f5dce5 !important;
+  color: #782344 !important;
+  border-color: #d7a8ba !important;
+}
+html body :is(#owner-view, #owner-appeals-view) :is(button, [role="button"]):focus-visible {
+  outline: 2px solid #a52e62 !important;
+  outline-offset: 2px !important;
+}
