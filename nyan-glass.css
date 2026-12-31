@@ -130,3 +130,33 @@ body .nyan-home-more .nyan-home-more-label {
 
 body .nyan-home-more .nyan-home-more-button { position: relative; }
 body .nyan-home-more .nyan-home-badge { position: absolute; right: 6px; top: 5px; }
+
+/* Subpage heading panels: allow text to wrap and grow. */
+body .subpage-header {
+  box-sizing: border-box !important;
+  min-height: 76px !important;
+  height: auto !important;
+  padding: 14px 18px !important;
+  gap: 12px !important;
+  align-items: center !important;
+  overflow: visible !important;
+  border-radius: 26px !important;
+}
+body .subpage-header > :not(.back-button) {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+body .subpage-header .page-title {
+  line-height: 1.2 !important;
+  overflow-wrap: anywhere;
+  white-space: normal !important;
+}
+body .subpage-header .page-subtitle {
+  line-height: 1.35 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+body .subpage-header .back-button { flex: 0 0 44px; }
+@media (max-width: 360px) {
+  body .subpage-header { padding: 12px 14px !important; }
+}
