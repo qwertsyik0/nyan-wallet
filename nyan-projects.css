@@ -1,0 +1,37 @@
+.nyp-view {
+  position:fixed; inset:0; z-index:9998; overflow:auto; overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 95% 0%,#f3c3de 0%,transparent 43%),radial-gradient(ellipse at 0% 85%,#e9d8fa 0%,transparent 48%),linear-gradient(150deg,#fff1f7,#f2e9fa);
+  color:#682342; font-family:Arial,sans-serif;
+}
+.nyp-view * { box-sizing:border-box; }
+.nyp-wrap { max-width:540px; margin:auto; padding:16px 16px max(24px,env(safe-area-inset-bottom)); display:grid; gap:14px; }
+.nyp-header,.nyp-intro,.nyp-card {
+  background:linear-gradient(135deg,#ffffffdf,#ffeff8bd 58%,#ebdcf99c);
+  border:1px solid #fff9; box-shadow:0 4px 14px #813a6010,inset 0 1px 0 #fff;
+}
+.nyp-header { display:flex; align-items:center; gap:12px; padding:14px; border-radius:24px; }
+.nyp-header > div { min-width:0; }
+.nyp-view h1,.nyp-view h2,.nyp-view p { margin:0; }
+.nyp-view h1 { font-size:clamp(20px,5vw,25px); line-height:1.2; color:#852653; }
+.nyp-view p,.nyp-intro span,.nyp-copy > span { color:#78546a; font-size:14px; line-height:1.4; }
+.nyp-back { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; border:1px solid #e8c5d8; border-radius:15px; color:#852653; background:#fff1f8; padding:0; cursor:pointer; }
+.nyp-intro { display:grid; gap:4px; padding:15px; border-radius:21px; }
+.nyp-intro strong { font-size:19px; color:#852653; }
+.nyp-section { display:grid; gap:9px; }
+.nyp-view h2 { display:flex; align-items:center; gap:8px; padding:3px; font-size:18px; color:#742447; }
+.nyp-view h2 small,.nyp-tags span { border:1px solid #e6c6d9; border-radius:999px; background:#fff3f9; color:#824362; padding:4px 9px; font-size:12px; }
+.nyp-card { border-radius:21px; overflow:hidden; }
+.nyp-card summary { list-style:none; display:flex; align-items:center; gap:12px; padding:12px; cursor:pointer; }
+.nyp-card summary::-webkit-details-marker { display:none; }
+.nyp-card img { width:64px; height:64px; flex:none; border-radius:17px; object-fit:cover; border:1px solid #dcb4cc; }
+.nyp-copy { flex:1; min-width:0; display:grid; gap:3px; }
+.nyp-copy strong { font-size:17px; color:#742447; }
+.nyp-chevron { flex:none; width:9px; height:9px; border-right:2px solid #a66a88; border-bottom:2px solid #a66a88; transform:rotate(45deg); margin:0 5px 5px 0; }
+.nyp-card[open] .nyp-chevron { transform:rotate(225deg); margin-top:7px; }
+.nyp-detail { display:grid; gap:9px; padding:0 14px 14px; }
+.nyp-tags { display:flex; flex-wrap:wrap; gap:6px; }
+.nyp-tags .nyp-status { background:#e9f4ed; border-color:#c7e2d0; color:#356647; }
+.nyp-archived img { filter:saturate(.6); }
+.nyp-archived .nyp-status { background:#f3e8ef; border-color:#e0cbd9; color:#795469; }
+.nyp-view button:focus-visible,.nyp-card summary:focus-visible { outline:2px solid #a52e62; outline-offset:-2px; }
+@media(max-width:350px) { .nyp-card img { width:52px; height:52px; border-radius:14px; } .nyp-card summary { gap:8px; } }
