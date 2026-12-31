@@ -1,6 +1,10 @@
 (() => {
     "use strict";
 
+    function setText(node, value) {
+        if (node && node.textContent !== String(value)) node.textContent = String(value);
+    }
+
     const STORE_PREFIX = "nyan-ui-collapse-v3:";
     const ACTION_ORDER = [
         "earn-button",
@@ -57,8 +61,8 @@
         const button = document.getElementById("owner-button");
         if (!button) return;
         const allowed = isOwnerAllowed();
-        button.hidden = !allowed;
-        button.disabled = !allowed;
+        if (button.hidden !== !allowed) button.hidden = !allowed;
+        if (button.disabled !== !allowed) button.disabled = !allowed;
         button.dataset.ownerAllowed = allowed ? "1" : "0";
         button.setAttribute("aria-hidden", allowed ? "false" : "true");
     }
@@ -93,7 +97,8 @@
         document.getElementById("nyan-owner-map")?.remove();
         document.getElementById("nyan-owner-controls")?.remove();
         document.querySelectorAll(".nyan-view-controls").forEach(node => node.remove());
-        document.querySelector("#wallet-view .actions")?.classList.remove("nyan-actions-hidden");
+        const actions = document.querySelector("#wallet-view .actions");
+        if (actions?.classList.contains("nyan-actions-hidden")) actions.classList.remove("nyan-actions-hidden");
 
         document.querySelectorAll(".nyan-collapsible").forEach(node => {
             unwrapLegacySection(node, ".nyan-collapse-body", ".nyan-collapse-toggle", ["nyan-collapsible", "nyan-collapsed"]);
@@ -143,11 +148,11 @@
         const toggle = section.querySelector(":scope > .nyan-admin-toggle");
         const state = toggle?.querySelector(".nyan-admin-state");
         if (!body || !toggle) return;
-        body.hidden = Boolean(collapsed);
-        section.classList.toggle("nyan-admin-collapsed", Boolean(collapsed));
+        if (body.hidden !== Boolean(collapsed)) body.hidden = Boolean(collapsed);
+        if (section.classList.contains("nyan-admin-collapsed") !== Boolean(collapsed)) section.classList.toggle("nyan-admin-collapsed", Boolean(collapsed));
         section.dataset.nyanCollapsed = collapsed ? "1" : "0";
         toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-        if (state) state.textContent = collapsed ? "развернуть" : "свернуть";
+        setText(state, collapsed ? "развернуть" : "свернуть");
         if (persist && section.dataset.nyanAdminKey) safeSet(section.dataset.nyanAdminKey, collapsed ? "1" : "0");
     }
 
@@ -190,15 +195,19 @@
 
         toggle = resetButton(toggle);
         toggle.type = "button";
-        toggle.className = "nyan-admin-toggle";
+        if (toggle.className !== "nyan-admin-toggle") toggle.className = "nyan-admin-toggle";
         toggle.dataset.nyanCollapseToggle = "section";
         toggle.dataset.nyanCollapseVersion = "3";
+        if (toggle.dataset.nyanTitle !== title || !toggle.querySelector(".nyan-admin-state")) {
         toggle.innerHTML = `
             <span class="nyan-admin-title">${escapeHtml(title)}</span>
             <span class="nyan-admin-meta"><span class="nyan-admin-state"></span><span class="nyan-admin-arrow">▾</span></span>
         `;
 
-        section.classList.add("nyan-admin-section");
+        toggle.dataset.nyanTitle = title;
+        }
+
+        if (!section.classList.contains("nyan-admin-section")) section.classList.add("nyan-admin-section");
         section.dataset.nyanAdminReady = "1";
         section.dataset.nyanAdminKey = key;
         body.dataset.nyanCollapseBody = "section";
@@ -213,11 +222,11 @@
             ? list.previousElementSibling
             : null;
         const state = button?.querySelector(".nyan-owner-list-state");
-        list.hidden = Boolean(collapsed);
-        list.classList.toggle("nyan-list-collapsed", Boolean(collapsed));
+        if (list.hidden !== Boolean(collapsed)) list.hidden = Boolean(collapsed);
+        if (list.classList.contains("nyan-list-collapsed") !== Boolean(collapsed)) list.classList.toggle("nyan-list-collapsed", Boolean(collapsed));
         list.dataset.nyanCollapsed = collapsed ? "1" : "0";
         button?.setAttribute("aria-expanded", collapsed ? "false" : "true");
-        if (state) state.textContent = collapsed ? "развернуть" : "свернуть";
+        setText(state, collapsed ? "развернуть" : "свернуть");
         if (persist && list.id) safeSet("list:" + list.id, collapsed ? "1" : "0");
     }
 
@@ -237,16 +246,20 @@
         }
         button = resetButton(button);
         button.type = "button";
-        button.className = "nyan-owner-list-toggle";
+        if (button.className !== "nyan-owner-list-toggle") button.className = "nyan-owner-list-toggle";
         button.dataset.nyanCollapseToggle = "list";
         button.dataset.nyanCollapseTarget = id;
         button.dataset.nyanCollapseVersion = "3";
+        if (button.dataset.nyanTitle !== title || !button.querySelector(".nyan-owner-list-state")) {
         button.innerHTML = `
             <span>${escapeHtml(title)}</span>
             <span class="nyan-owner-list-state"></span>
         `;
 
-        list.classList.add("nyan-owner-list-body");
+        button.dataset.nyanTitle = title;
+        }
+
+        if (!list.classList.contains("nyan-owner-list-body")) list.classList.add("nyan-owner-list-body");
         list.dataset.nyanOwnerListReady = "1";
         const stored = safeGet("list:" + id);
         const collapsed = stored === null ? Boolean(collapsedByDefault) : stored === "1";
@@ -304,7 +317,7 @@
         if (!wallet || !actions) return;
 
         enforceOwnerButton();
-        actions.classList.add("nyan-actions-grid");
+        if (!actions.classList.contains("nyan-actions-grid")) actions.classList.add("nyan-actions-grid");
         const orderedButtons = ACTION_ORDER
             .map(id => document.getElementById(id))
             .filter(button => button && button.parentElement === actions && !button.hidden);
