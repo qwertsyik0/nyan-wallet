@@ -1,0 +1,29 @@
+.neh-view {
+  position:fixed; inset:0; z-index:9998; overflow:auto; overscroll-behavior:contain;
+  background:radial-gradient(ellipse at 95% 0%,#f4c4df 0%,transparent 42%),
+    radial-gradient(ellipse at 0% 85%,#e6d9fa 0%,transparent 48%),linear-gradient(150deg,#fff3f8,#f8e6f4 55%,#f1eafb);
+  color:#682342; font-family:Arial,sans-serif;
+}
+.neh-view * { box-sizing:border-box; }
+.neh-wrap { max-width:540px; margin:auto; padding:16px 16px max(24px,env(safe-area-inset-bottom)); display:grid; gap:12px; }
+.neh-header,.neh-intro,.neh-card {
+  border:1px solid #fff9; background:linear-gradient(135deg,#ffffffdc,#ffeff8b8 55%,#ecdafa9c);
+  box-shadow:0 4px 14px #813a6010, inset 0 1px 0 #fff;
+}
+.neh-header,.neh-intro { display:flex; align-items:center; gap:12px; border-radius:24px; padding:15px; }
+.neh-view h1,.neh-view h2,.neh-view p { margin:0; }
+.neh-view h1 { font-size:24px; line-height:1.2; color:#852653; }
+.neh-view h2 { font-size:18px; padding:7px 3px 0; }
+.neh-view p,.neh-copy small { color:#78546a; font-size:14px; line-height:1.4; }
+.neh-view button { font:inherit; cursor:pointer; color:inherit; -webkit-tap-highlight-color:transparent; }
+.neh-view .neh-back { flex:0 0 44px; width:44px; height:44px; display:grid; place-items:center; padding:0; border:1px solid #e8c5d8; border-radius:15px; background:#fff1f8; }
+.neh-intro > span,.neh-icon { display:grid; place-items:center; flex:none; width:46px; height:46px; border-radius:16px; background:linear-gradient(145deg,#fff9fc,#f4d0e7 65%,#e8dafa); border:1px solid #eac5d9; font-size:23px; }
+.neh-intro strong { font-size:18px; }
+.neh-list { display:grid; gap:9px; }
+.neh-view .neh-card { display:flex; align-items:center; gap:12px; text-align:left; width:100%; min-width:0; padding:12px; border-radius:21px; }
+.neh-copy { display:grid; gap:3px; flex:1; min-width:0; }
+.neh-copy strong { font-size:16px; line-height:1.25; color:#742447; }
+.neh-arrow { color:#a66a88; font-size:25px; line-height:1; padding-right:3px; }
+.neh-view button:focus-visible { outline:2px solid #a52e62; outline-offset:2px; }
+.neh-view button:active { background-color:#f6dcea; }
+.neh-view .neh-foot { font-size:12px; padding:3px; }

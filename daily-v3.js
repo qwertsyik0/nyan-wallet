@@ -18,6 +18,7 @@
     if (!view) return;
     view.remove(); view = null; clearInterval(timer);
     if (!fromHistory && history.state?.nyanDaily) history.back();
+    if (!document.querySelector(".neh-view")) window.Telegram?.WebApp?.BackButton?.hide?.();
     previousFocus?.focus();
   }
   function tick() {
@@ -60,7 +61,7 @@
     try { state = await request(""); if (view) render(); }
     catch(e) { if (view) message(e.message); }
   }
-  async function open() {
+  async function open(section) {
     if (view) return;
     previousFocus = document.activeElement;
     view = document.createElement("main"); view.className = "nd-view";
@@ -68,6 +69,7 @@
     document.body.appendChild(view);
     view.querySelector(".nd-back").onclick = () => close();
     history.pushState({nyanDaily:true}, "", location.href);
+    window.Telegram?.WebApp?.BackButton?.show?.();
     view.addEventListener("click", async e => {
       const b = e.target.closest("button[data-key]");
       if (!b || busy || b.disabled) return;
@@ -80,12 +82,21 @@
       } catch(err) { message(err.message); }
       finally { busy = false; }
     });
-    await refresh(); if (view) timer = setInterval(tick, 1000);
+    await refresh();
+    if (view) {
+      timer = setInterval(tick, 1000);
+      if (section === "streak") view.querySelector(".nd-streak")?.scrollIntoView({block:"start"});
+      if (section === "secret") view.querySelector(".nd-secret")?.scrollIntoView({block:"center"});
+    }
   }
+  window.addEventListener("nyan:daily-open", e => { void open(e.detail?.section); });
   document.addEventListener("click", e => {
-    if (e.target.closest('#earn-button, [data-home-target="earn-button"]')) {
-      e.preventDefault(); e.stopImmediatePropagation(); open();
+    if (e.target instanceof Element && e.target.closest('.nyan-home-today-card[data-home-target="earn-button"]')) {
+      e.preventDefault(); e.stopImmediatePropagation(); void open();
     }
   }, true);
-  window.addEventListener("popstate", () => { if (view) close(true); });
+  window.addEventListener("popstate", () => { if (view && !history.state?.nyanDaily) close(true); });
+  window.Telegram?.WebApp?.BackButton?.onClick?.(() => {
+    if (view && !document.querySelector(".neh-view") && history.state?.nyanDaily) history.back();
+  });
 })();
