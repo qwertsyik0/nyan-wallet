@@ -161,12 +161,11 @@ body .subpage-header .back-button { flex: 0 0 44px; }
   body .subpage-header { padding: 12px 14px !important; }
 }
 
-
-/* Only the owner entry in the More menu is a solid, lightweight button. */
-html body #nyan-home-v2 #nyan-home-owner {
-  background: #922954 !important;
-  color: #fff !important;
-  border: 1px solid #922954 !important;
+/* Solid buttons inside the owner management panel only. */
+html body #owner-view#owner-view :is(button, input[type="button"], input[type="submit"], [role="button"]) {
+  background: #fff3f8 !important;
+  color: #702447 !important;
+  border: 1px solid #dfbbc9 !important;
   box-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
@@ -174,19 +173,33 @@ html body #nyan-home-v2 #nyan-home-owner {
   text-shadow: none !important;
   animation: none !important;
   transition: none !important;
+  transform: none !important;
   will-change: auto !important;
 }
-html body #nyan-home-owner::before,
-html body #nyan-home-owner::after,
-html body #nyan-home-owner .nyan-home-more-label {
-  background: none !important;
-  box-shadow: none !important;
+html body #owner-view#owner-view :is(button, [role="button"]) :is(span, svg),
+html body #owner-view#owner-view :is(button, [role="button"])::before,
+html body #owner-view#owner-view :is(button, [role="button"])::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   filter: none !important;
+  box-shadow: none !important;
   animation: none !important;
 }
-html body #nyan-home-owner:focus-visible {
+html body #owner-view#owner-view :is(button, [role="button"])::before,
+html body #owner-view#owner-view :is(button, [role="button"])::after {
+  background: none !important;
+}
+html body #owner-view#owner-view :is(.owner-grant-button, #owner-promo-create, #owner-grant) {
+  background: #922954 !important;
+  color: #fff !important;
+  border-color: #922954 !important;
+}
+html body #owner-view#owner-view .owner-debit-button {
+  background: #f5dce5 !important;
+  color: #782344 !important;
+  border-color: #d7a8ba !important;
+}
+html body #owner-view#owner-view :is(button, [role="button"]):focus-visible {
   outline: 2px solid #a52e62 !important;
   outline-offset: 3px !important;
 }
