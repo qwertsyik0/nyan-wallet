@@ -1,0 +1,33 @@
+<main id="loading-view" class="loading-view nyan-boot" aria-label="Загрузка Nyan Wallet">
+        <div class="nb-grain" aria-hidden="true"></div>
+        <div class="nb-sweep" aria-hidden="true"></div>
+        <div class="nb-content">
+            <div class="nb-scene" aria-hidden="true">
+                <svg class="nb-orbit" viewBox="0 0 350 302" fill="none" preserveAspectRatio="none">
+                    <defs>
+                        <linearGradient id="nb-ring" x1="30" y1="230" x2="310" y2="65" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#b97bff" stop-opacity=".12"/>
+                            <stop offset=".45" stop-color="#f0c3ff" stop-opacity=".8"/>
+                            <stop offset="1" stop-color="#bd92ff" stop-opacity=".22"/>
+                        </linearGradient>
+                    </defs>
+                    <ellipse cx="175" cy="158" rx="150" ry="66" transform="rotate(-23 175 158)" stroke="url(#nb-ring)" stroke-width="1.5"/>
+                    <ellipse cx="175" cy="158" rx="160" ry="75" transform="rotate(-23 175 158)" stroke="#d3a6ff" stroke-opacity=".16"/>
+                    <circle cx="61" cy="212" r="3" fill="#edc3ff"/>
+                    <circle cx="284" cy="99" r="2.5" fill="#e1aeff"/>
+                </svg>
+                <img class="nb-bear" src="./assets/boot/nyan-bear.png" alt="" width="640" height="640" decoding="async" fetchpriority="high">
+                <img class="nb-coin nb-coin-a" src="./assets/boot/nyan-coin.png" alt="" width="256" height="256" decoding="async">
+                <img class="nb-coin nb-coin-b" src="./assets/boot/nyan-coin.png" alt="" width="256" height="256" decoding="async">
+                <span class="nb-spark nb-spark-a"></span><span class="nb-spark nb-spark-b"></span>
+            </div>
+            <div class="nb-brand">Nyan Wallet</div>
+            <div class="nb-edition" aria-hidden="true">Neon Violet</div>
+            <div class="nb-loader" aria-hidden="true"></div>
+            <div class="nyan-boot-status">
+                <div id="loading-status" class="loading-text" role="status">подключаемся к кошельку</div>
+                <div id="loading-hint" class="loading-hint">запрашиваем данные вашего кошелька</div>
+                <button id="loading-retry" class="loading-retry" type="button" hidden>Проверить сейчас</button>
+            </div>
+        </div>
+    </main>

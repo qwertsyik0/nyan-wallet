@@ -1,75 +1,211 @@
-/* Nyan Wallet boot: ONLY the original uploaded MP4 is displayed.
-   Startup, retry, and recovery remain controlled by app.js. */
+/* Nyan Wallet · Neon Violet boot scene. All movement uses transform/opacity. */
 #loading-view.nyan-boot {
   position: fixed;
   inset: 0;
   z-index: 10000;
   isolation: isolate;
-  display: block;
-  overflow: hidden;
-  width: 100vw;
-  width: 100dvw;
-  max-width: none;
-  min-height: 100vh;
-  min-height: 100dvh;
-  height: 100vh;
-  height: 100dvh;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: #f9cee3;
-}
-#loading-view.nyan-boot.hidden {
-  display: none !important;
-}
-#loading-view.nyan-boot .nyan-boot-video {
-  position: absolute;
-  inset: 0;
-  display: block;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center center;
-  pointer-events: none;
-}
-
-/* A connection/retry notice appears ONLY if startup has a problem.
-   This is not a second loading animation. */
-#loading-view.nyan-boot .nyan-boot-status {
-  position: absolute;
-  z-index: 2;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  left: 50%;
-  display: none;
-  box-sizing: border-box;
-  width: min(85vw, 360px);
-  padding: 14px 12px;
-  transform: translateX(-50%);
-  flex-direction: column;
-  align-items: center;
-  border-radius: 16px;
-  background: rgba(255, 248, 251, .94);
-  box-shadow: 0 8px 22px rgba(85, 29, 52, .09);
-  text-align: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none;
+  margin: 0;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  color: #f9edff;
+  background:
+    radial-gradient(ellipse at 50% 40%, #643794 0%, transparent 46%),
+    radial-gradient(ellipse at 4% 12%, #432067 0%, transparent 40%),
+    radial-gradient(ellipse at 96% 87%, #49266d 0%, transparent 38%),
+    linear-gradient(155deg, #190f2d, #291741 55%, #170d2a);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-#loading-view.nyan-boot.is-waiting .nyan-boot-status {
+#loading-view.nyan-boot.hidden { display: none !important; }
+.nyan-boot .nb-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(233,202,255,.14) 1px, transparent 1.5px);
+  background-size: 30px 30px;
+  mask-image: radial-gradient(ellipse at 50% 45%, transparent 23%, #000 83%);
+}
+.nyan-boot .nb-sweep {
+  position: absolute;
+  inset: -35%;
+  pointer-events: none;
+  background: linear-gradient(112deg, transparent 39%, rgba(198,132,255,.09) 48%, transparent 57%);
+  transform: translateX(-24%);
+  animation: nb-sweep 7s ease-in-out infinite;
+}
+.nyan-boot .nb-content {
+  position: relative;
+  width: min(100%, 400px);
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
-#loading-view.nyan-boot .nyan-boot-status .loading-text {
+.nyan-boot .nb-scene {
+  position: relative;
+  width: min(84vw, 350px);
+  aspect-ratio: 1.16;
+  border: 1px solid rgba(233,203,255,.36);
+  border-radius: 32px;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(230,189,255,.21), rgba(108,61,163,.10) 48%, rgba(210,134,255,.16));
+  box-shadow: 0 20px 55px rgba(13,5,32,.32), inset 0 1px 0 rgba(255,235,255,.36);
+}
+.nyan-boot .nb-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 62%, rgba(222,141,255,.32), transparent 55%);
+  pointer-events: none;
+}
+.nyan-boot .nb-orbit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.nyan-boot .nb-bear {
+  position: absolute;
+  width: 76%;
+  height: auto;
+  left: 12%;
+  top: 5%;
+  filter: drop-shadow(0 7px 8px rgba(25,6,46,.32));
+  animation: nb-bear 3.2s ease-in-out infinite;
+}
+.nyan-boot .nb-coin {
+  position: absolute;
+  height: auto;
+  pointer-events: none;
+}
+.nyan-boot .nb-coin-a {
+  width: 23%;
+  left: 3%;
+  top: 15%;
+  animation: nb-coin-a 3.8s ease-in-out infinite;
+}
+.nyan-boot .nb-coin-b {
+  width: 19%;
+  right: 3%;
+  bottom: 12%;
+  animation: nb-coin-b 4.2s ease-in-out infinite;
+}
+.nyan-boot .nb-spark {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: #e8c3ff;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: nb-spark 2.4s ease-in-out infinite;
+}
+.nyan-boot .nb-spark-a { left: 13%; bottom: 20%; }
+.nyan-boot .nb-spark-b { right: 13%; top: 15%; width: 9px; height: 9px; animation-delay: -.8s; }
+.nyan-boot .nb-brand {
+  margin: 25px 0 3px;
+  font-size: clamp(29px, 8vw, 38px);
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  color: #fff0ff;
+}
+.nyan-boot .nb-edition {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #9e6580;
-}
-#loading-view.nyan-boot .nyan-boot-status .loading-hint {
-  margin: 5px 0 0;
+  color: #cbb0e2;
   font-size: 11px;
-  line-height: 1.45;
-  color: #ae7c92;
+  font-weight: 650;
+  letter-spacing: .22em;
+  text-transform: uppercase;
 }
-#loading-view.nyan-boot .nyan-boot-status .loading-retry {
-  margin: 10px 0 0;
-  min-width: 170px;
+.nyan-boot .nb-loader {
+  position: relative;
+  width: 116px;
+  height: 4px;
+  margin: 24px auto 13px;
+  border-radius: 6px;
+  background: rgba(235,202,255,.18);
+  overflow: hidden;
+}
+.nyan-boot .nb-loader::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 42%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #c288ff, #f8b5ed);
+  animation: nb-progress 1.5s ease-in-out infinite;
+}
+.nyan-boot .nyan-boot-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 320px);
+  text-align: center;
+}
+.nyan-boot .nyan-boot-status .loading-text {
+  margin: 0;
+  color: #ead9f5;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.nyan-boot .nyan-boot-status .loading-hint {
+  display: none;
+  margin: 6px 0 0;
+  color: #cbb0e2;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.nyan-boot.is-waiting .nyan-boot-status {
+  padding: 14px 18px;
+  box-sizing: border-box;
+  border: 1px solid rgba(234,197,255,.28);
+  border-radius: 18px;
+  background: rgba(78,42,110,.75);
+}
+.nyan-boot.is-waiting .nyan-boot-status .loading-hint { display: block; }
+.nyan-boot .loading-retry[hidden] { display: none !important; }
+.nyan-boot.is-waiting .loading-retry:not([hidden]) {
+  display: block;
+  margin-top: 12px;
+  min-width: 150px;
+  border: 1px solid #bc88e5;
+  border-radius: 12px;
+  padding: 9px 14px;
+  background: #62398c;
+  color: #fff;
+  cursor: pointer;
+}
+@keyframes nb-bear {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-4px) rotate(1deg); }
+}
+@keyframes nb-coin-a {
+  0%, 100% { transform: translateY(0) rotate(-16deg) scaleX(.95); }
+  50% { transform: translateY(-7px) rotate(10deg) scaleX(.78); }
+}
+@keyframes nb-coin-b {
+  0%, 100% { transform: translateY(0) rotate(15deg) scaleX(.8); }
+  50% { transform: translateY(6px) rotate(-8deg) scaleX(1); }
+}
+@keyframes nb-spark { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes nb-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(250%); } }
+@keyframes nb-sweep { 0%, 100% { transform: translateX(-24%); opacity: .55; } 50% { transform: translateX(24%); opacity: 1; } }
+@media (max-height: 520px) {
+  .nyan-boot .nb-scene { width: min(48vh, 250px); border-radius: 22px; }
+  .nyan-boot .nb-brand { margin-top: 12px; font-size: 26px; }
+  .nyan-boot .nb-loader { margin-top: 12px; margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nyan-boot .nb-sweep, .nyan-boot .nb-bear, .nyan-boot .nb-coin,
+  .nyan-boot .nb-spark, .nyan-boot .nb-loader::after { animation: none !important; }
+  .nyan-boot .nb-loader::after { transform: translateX(70%); }
 }
