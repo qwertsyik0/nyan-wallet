@@ -89,8 +89,8 @@ else:
     register_promo_notify(backend_app.app)
     register_instant_notifications()
     register_advanced_features(backend_app.app)
-    register_vip(backend_app.app)
-    register_vip_plus(backend_app.app)
+    pass  # VIP retired
+    pass  # VIP retired
     register_telegram_relay(backend_app.app)
     apply_request_35_animated_profile_background()
     ensure_apology_promo_20261009()

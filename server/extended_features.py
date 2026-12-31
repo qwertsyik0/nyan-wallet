@@ -242,6 +242,8 @@ async def create_spend_request(
             purchase_cost=effective_cost(session.connection(),reward.id,reward.cost)
             from .vip import is_vip_reward, check_renewal_capacity, activate_vip, VipPurchaseToken
             is_vip = is_vip_reward(reward.title)
+            if is_vip:
+                raise HTTPException(status_code=410, detail="Nyan VIP закрыт")
             vip_key = (vip_purchase_key or x_vip_purchase_key or "").strip() if is_vip else ""
             if vip_key:
                 if not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", vip_key):
@@ -394,7 +396,7 @@ async def complete_spend_request(
             item.processed_at = timestamp
             from .vip import is_vip_reward, activate_vip
             if is_vip_reward(item.reward_title):
-                activate_vip(session, item.id, item.telegram_id, timestamp, enforce_cap=False)
+                raise HTTPException(status_code=410, detail="Nyan VIP закрыт")
             audit(
                 session,
                 "reward_fulfilled",
