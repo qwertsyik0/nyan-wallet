@@ -662,7 +662,7 @@ async def owner_promo_delete(
 
 def register_extended_features(app) -> None:
     core.Base.metadata.create_all(core.engine)
-    seed_rewards()
+    # Initial catalog seeding disabled.
     app.include_router(router)
 
 
