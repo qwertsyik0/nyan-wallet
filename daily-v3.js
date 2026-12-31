@@ -31,7 +31,7 @@
   function render() {
     const count = state.tasks.filter(t => t.claimed).length;
     view.innerHTML = `<div class="nd-wrap">
-      <header class="nd-header"><button class="nd-back" aria-label="Назад">‹</button>
+      <header class="nd-header"><button type="button" class="nd-back" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <img src="./assets/daily-v3/daily.svg" width="48" height="48" alt="">
         <div><h1>Nyan Daily</h1><p>Ежедневные задания</p></div></header>
       <section class="nd-panel"><div class="nd-line"><strong>Сегодня</strong><b>${count} из 4</b></div>
@@ -64,7 +64,7 @@
     if (view) return;
     previousFocus = document.activeElement;
     view = document.createElement("main"); view.className = "nd-view";
-    view.innerHTML = '<div class="nd-wrap"><button class="nd-back" aria-label="Назад">‹</button><p class="nd-message">Загрузка…</p></div>';
+    view.innerHTML = '<div class="nd-wrap"><button type="button" class="nd-back" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><p class="nd-message">Загрузка…</p></div>';
     document.body.appendChild(view);
     view.querySelector(".nd-back").onclick = () => close();
     history.pushState({nyanDaily:true}, "", location.href);
