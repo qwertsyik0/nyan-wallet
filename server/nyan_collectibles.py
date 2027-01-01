@@ -128,6 +128,17 @@ def transfer(p: Transfer, x_telegram_init_data: str = Header(default="")):
         session.execute(items.update().where(items.c.serial == p.serial).values(owner_id=recipient))
         session.execute(events.insert().values(serial=p.serial, actor_id=uid, recipient_id=recipient,
             kind="transfer", operation_id=str(p.operation_id), message=p.message, created_at=core.now_utc()))
+        # Queue delivery in the same transaction as the ownership change.
+        from . import telegram_relay as relay
+        if relay.relay_enabled():
+            connection = session.connection()
+            for target, suffix, body in (
+                (recipient, "recipient", f"🎁 Вам подарили Нянмишку #{p.serial:03}." +
+                 (f"\nСообщение: {p.message}" if p.message else "")),
+                (uid, "sender", f"🎁 Нянмишка #{p.serial:03} передан получателю {recipient}."),
+            ):
+                connection.execute(relay.TelegramRelayMessage.__table__.insert().values(
+                    **relay._new_message(f"collectible:{uid}:{p.operation_id}:{suffix}", target, body)))
         return {"ok": True, "serial": p.serial}
 
 def register_collectibles(app):

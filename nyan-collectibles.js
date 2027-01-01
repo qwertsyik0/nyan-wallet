@@ -7,13 +7,21 @@
   if (!tg?.initData) return;
 
   async function api(path, body) {
-    const response = await fetch(base + "/api/collectibles/" + path, {
+    // SprintHost exposes the same API through its WSGI entry point.
+    const endpoint = new URL(base);
+    const prefix = endpoint.hostname === "nyanwallet.ru" ? "/nyan_api.wsgi" : "";
+    const response = await fetch(base + prefix + "/api/collectibles/" + path, {
+      cache: "no-store",
       method: body ? "POST" : "GET",
       headers: {"X-Telegram-Init-Data": tg.initData, ...(body ? {"Content-Type":"application/json"} : {})},
       ...(body ? {body: JSON.stringify(body)} : {})
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Ошибка запроса");
+    if (!response.ok) {
+      if (response.status === 404 && data.detail === "Not Found")
+        throw new Error("Маршрут подарков ещё не обновлён на сервере");
+      throw new Error(typeof data.detail === "string" ? data.detail : "Ошибка запроса");
+    }
     return data;
   }
 
