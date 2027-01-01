@@ -9,7 +9,7 @@ import shutil
 import tempfile
 import urllib.request
 
-BASE = "https://raw.githubusercontent.com/qwertsyik0/nyan-wallet/main/"
+BASE = "https://raw.githubusercontent.com/qwertsyik0/nyan-wallet/944665e27010a9df28f594eff504f54773448d4f/"
 PATCH_SHA = "6f23bfb97c51acff46818b810b6b175e47943cff3c6bd1836266b8747f3fa3eb"
 
 def sha(data):
@@ -112,6 +112,25 @@ def main():
                 changes[path] = patch_js(path.read_text(encoding="utf-8"), name, manifest["app_block"]).encode()
         for path in root.glob("*.html"):
             changes[path] = patch_html(path.read_text(encoding="utf-8"), names).encode()
+    # Install the festive presentation even if the earlier WSGI update was skipped.
+    gift_assets = {
+        "nyan-collectibles.js": ("86e158780f14c8a86cfc44ab829a4203af10ff1c66cea04d524f04664555dbc0", []),
+        "nyan-collectibles.css": ("89798cd0bfdb85d16451c03edd156f85dc6966fd1889982478646802999f0428", ["59718b588018c3a962406070b3200520f46102a7f2d5b59bdbb3bb6c7bfda2e6"]),
+        "assets/collectibles/nyan-bear-festive.mp4": ("10fbb9075e914a093140a4b988f5d0f2a06bfe0626a7e6770c08efd414021e69", []),
+    }
+    for name, (digest, allowed) in gift_assets.items():
+        data = download(name, digest)
+        for root in (stage, public):
+            path = root / name
+            if path.exists() and sha(path.read_bytes()) != digest:
+                if name == "nyan-collectibles.js":
+                    raw = path.read_bytes()
+                    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+                    if blob not in ("dec80f6dba8f2ad7c58e42e4c5ff94a997469d88", "935958d58c3058a0890e841b9d75efbdbc66464e", "63b87999c1d7bb63e5e93610a92350c1e2d34f00"):
+                        raise RuntimeError("Неизвестная версия: " + str(path))
+                elif sha(path.read_bytes()) not in allowed:
+                    raise RuntimeError("Неизвестная версия: " + str(path))
+            changes[path] = data
     for path, data in changes.items():
         if path.suffix == ".py":
             compile(data, str(path), "exec")
