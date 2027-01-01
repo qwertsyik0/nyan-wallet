@@ -194,3 +194,10 @@ else:
 from .final_lavka import register_final_lavka as _register_final_lavka
 if __import__("os").environ.get("NYAN_RESTORE_SCHEMA_ONLY") != "1":
     _register_final_lavka(backend_app.app)
+
+# NYAN_COLLECTIBLES_BETA_V1
+from .nyan_collectibles import register_collectibles as _register_collectibles
+if os.getenv("NYAN_RESTORE_SCHEMA_ONLY") == "1":
+    backend_app.Base.metadata.create_all(backend_app.engine)
+else:
+    _register_collectibles(backend_app.app)

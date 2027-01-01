@@ -1,0 +1,18 @@
+.nc-dialog { box-sizing:border-box; width:min(440px,94vw); max-height:85vh; overflow:auto;
+  border:1px solid #e6bed5; border-radius:24px; padding:18px; color:#702346;
+  background:linear-gradient(145deg,#fff8fb,#f4dff2); box-shadow:0 12px 45px #63234730; }
+.nc-dialog::backdrop {background:#32132777}
+.nc-header,.nc-tabs,.nc-form {display:flex; gap:8px; align-items:center}
+.nc-header {justify-content:space-between;font-size:22px}
+.nc-tabs {margin:16px 0}
+.nc-button {border:1px solid #dfb4cc;border-radius:14px;padding:10px 14px;
+  background:#fff4fa;color:#80284e;font:inherit;font-weight:600;cursor:pointer}
+.nc-button:disabled {opacity:.5;cursor:default}
+.nc-card {display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;
+  margin:12px 0;border:1px solid #e5c4d9;border-radius:20px;background:#ffffff75}
+.nc-image {width:min(190px,65vw);height:auto;image-rendering:pixelated}
+.nc-card p {margin:0}
+.nc-form {flex-direction:column;align-items:stretch}
+.nc-form input {padding:12px;border:1px solid #dfb4cc;border-radius:12px;
+  background:#fff9fc;color:#702346;font:inherit}
+.nc-status {font-size:14px}
