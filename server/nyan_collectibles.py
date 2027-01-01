@@ -1,9 +1,10 @@
 """Private beta of numbered Nyan Wallet collectibles."""
+import json
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import (Table, Column, BigInteger, Integer, String, Text, DateTime,
+from sqlalchemy import (Table, Column, BigInteger, Integer, String, Text, DateTime, Boolean,
                         UniqueConstraint, select, text, func)
 from . import backend_app as core
 
@@ -24,6 +25,7 @@ events = Table("nyan_collectible_events", metadata,
     Column("kind", String(16), nullable=False),
     Column("operation_id", String(36), nullable=False),
     Column("message", Text, nullable=False, default=""),
+    Column("anonymous", Boolean, nullable=False, server_default=text("false")),
     Column("created_at", DateTime(timezone=True), nullable=False),
     UniqueConstraint("actor_id", "operation_id", name="uq_collectible_operation"))
 
@@ -35,6 +37,7 @@ class Transfer(Purchase):
     serial: int = Field(gt=0, le=LIMIT, strict=True)
     recipient: str = Field(min_length=1, max_length=65)
     message: str = Field(default="", max_length=200)
+    anonymous: bool = False
 
 def authenticate(header):
     user = core.verify_init_data(header or "")
@@ -47,13 +50,13 @@ def lock(session):
     # The wallet requires PostgreSQL. Serialize issuance and transfers in this beta.
     session.execute(text("SELECT pg_advisory_xact_lock(735104921)"))
 
-def previous(session, uid, operation, kind, serial=None, recipient=None, message=""):
+def previous(session, uid, operation, kind, serial=None, recipient=None, message="", anonymous=False):
     row = session.execute(select(events).where(events.c.actor_id == uid,
         events.c.operation_id == str(operation))).mappings().first()
     if not row:
         return None
     if row["kind"] != kind or (serial is not None and row["serial"] != serial) or (
-        recipient is not None and str(row["recipient_id"]) != recipient) or row["message"] != message:
+        recipient is not None and str(row["recipient_id"]) != recipient) or row["message"] != message or bool(row["anonymous"]) != anonymous:
         raise HTTPException(409, "Ключ операции уже использован")
     return {"ok": True, "serial": row["serial"], "repeated": True}
 
@@ -119,7 +122,7 @@ def transfer(p: Transfer, x_telegram_init_data: str = Header(default="")):
             raise HTTPException(403, "Получатель не участвует в закрытой бете")
         if recipient == uid:
             raise HTTPException(400, "Выберите другого получателя")
-        old = previous(session, uid, p.operation_id, "transfer", p.serial, str(recipient), p.message)
+        old = previous(session, uid, p.operation_id, "transfer", p.serial, str(recipient), p.message, p.anonymous)
         if old:
             return old
         owner = session.scalar(select(items.c.owner_id).where(items.c.serial == p.serial))
@@ -127,14 +130,24 @@ def transfer(p: Transfer, x_telegram_init_data: str = Header(default="")):
             raise HTTPException(403, "Подарок вам не принадлежит")
         session.execute(items.update().where(items.c.serial == p.serial).values(owner_id=recipient))
         session.execute(events.insert().values(serial=p.serial, actor_id=uid, recipient_id=recipient,
-            kind="transfer", operation_id=str(p.operation_id), message=p.message, created_at=core.now_utc()))
+            kind="transfer", operation_id=str(p.operation_id), message=p.message, anonymous=p.anonymous, created_at=core.now_utc()))
         # Queue delivery in the same transaction as the ownership change.
         from . import telegram_relay as relay
         if relay.relay_enabled():
             connection = session.connection()
+            sender = session.get(core.User, uid)
+            label = "Анонимный отправитель"
+            if not p.anonymous and sender:
+                label = ("@" + sender.username if sender.username else
+                         " ".join((sender.first_name or "Пользователь").split())[:80])
+            caption = (f"🎁 Вам подарили коллекционный подарок!\n"
+                       f"🧸 Нянмишка #{p.serial:03} / {LIMIT:03}\n"
+                       f"От: {label}")
+            if p.message:
+                caption += f"\n💌 {p.message}"
+            envelope = "NYAN_TG_GIFT_V1:" + json.dumps({"caption": caption}, ensure_ascii=False)
             for target, suffix, body in (
-                (recipient, "recipient", f"🎁 Вам подарили Нянмишку #{p.serial:03}." +
-                 (f"\nСообщение: {p.message}" if p.message else "")),
+                (recipient, "recipient", envelope),
                 (uid, "sender", f"🎁 Нянмишка #{p.serial:03} передан получателю {recipient}."),
             ):
                 connection.execute(relay.TelegramRelayMessage.__table__.insert().values(
@@ -143,4 +156,6 @@ def transfer(p: Transfer, x_telegram_init_data: str = Header(default="")):
 
 def register_collectibles(app):
     metadata.create_all(core.engine, tables=[items, events])
+    with core.engine.begin() as connection:
+        connection.execute(text("ALTER TABLE nyan_collectible_events ADD COLUMN IF NOT EXISTS anonymous BOOLEAN NOT NULL DEFAULT FALSE"))
     app.include_router(router)

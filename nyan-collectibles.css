@@ -16,3 +16,5 @@
 .nc-form input {padding:12px;border:1px solid #dfb4cc;border-radius:12px;
   background:#fff9fc;color:#702346;font:inherit}
 .nc-status {font-size:14px}
+.nc-privacy {display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer}
+.nc-form .nc-privacy input {padding:0;margin:0;width:18px;height:18px;accent-color:#a32b60}

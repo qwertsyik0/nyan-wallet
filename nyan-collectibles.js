@@ -57,7 +57,7 @@
     if (dialog) return;
     const css = document.createElement("link");
     css.rel = "stylesheet";
-    css.href = "./nyan-collectibles.css?v=beta1";
+    css.href = "./nyan-collectibles.css?v=beta3";
     document.head.appendChild(css);
     dialog = element("dialog", undefined, "nc-dialog");
     const header = element("header", undefined, "nc-header");
@@ -114,11 +114,15 @@
     message.maxLength = 200;
     const send = element("button", "Передать", "nc-button");
     send.type = "submit";
-    form.append(recipient, message, send, button("Назад", () => {selected = "inventory"; render();}));
+    const privacy = element("label", undefined, "nc-privacy");
+    const anonymous = element("input");
+    anonymous.type = "checkbox";
+    privacy.append(anonymous, element("span", "Подарить анонимно"));
+    form.append(recipient, message, privacy, send, button("Назад", () => {selected = "inventory"; render();}));
     form.addEventListener("submit", e => {
       e.preventDefault();
       if (confirm("Передать подарок? Вернуть его сможет только получатель.")) {
-        submit("transfer", {serial:n, recipient:recipient.value.trim(), message:message.value.trim()});
+        submit("transfer", {serial:n, recipient:recipient.value.trim(), message:message.value.trim(), anonymous:anonymous.checked});
       }
     });
     panel.append(form, element("p", "", "nc-status"));
