@@ -77,15 +77,15 @@
     const head = create("div", "fw-card-head");
     const main = create("div");
     main.append(
-      create("div", "fw-card-title", "№" + item.id + " · " + (LABEL[item.action] || item.action) +
-        (item.action === "investigate" ? "" : " · " + item.amount + " 🐾")),
+      create("div", "fw-card-title", "№" + item.id + " " + (LABEL[item.action] || item.action) +
+        (item.action === "investigate" ? "" : " " + item.amount + " 🐾")),
       create("div", "fw-card-meta",
         (item.action === "investigate" ? "Объект проверки: " : "Кошелёк: ") + item.target_label +
-        (item.target_id !== null && item.target_id !== undefined ? " · ID " + item.target_id : "")),
+        (item.target_id !== null && item.target_id !== undefined ? " ID " + item.target_id : "")),
       create("div", "fw-card-meta", prettyTime(item.created_at))
     );
     if (showTrainee) main.append(create("div", "fw-card-meta",
-      "Стажёр: " + item.trainee_label + " · ID " + item.trainee_id));
+      "Стажёр: " + item.trainee_label + " ID " + item.trainee_id));
     head.append(main, create("span", "fw-status " + item.status, LABEL[item.status] || item.status));
     card.appendChild(head);
     card.appendChild(create("div", "fw-card-reason", "Служебное обоснование: " + item.reason));
@@ -154,7 +154,7 @@
     if (reason.length < 10) return notify("Основание должно содержать минимум 10 символов", true);
     if (!window.confirm(
       "Отправить заявку на проверку?\n" +
-      (LABEL[action] || action) + (action === "investigate" ? "" : " · " + amount + " 🐾") +
+      (LABEL[action] || action) + (action === "investigate" ? "" : " " + amount + " 🐾") +
       "\nПользователь: " + target +
       (publicReason ? "\nПричина для пользователя: " + publicReason : "") +
       "\n\nБаланс не изменится, пока владелец не одобрит операцию"
@@ -234,7 +234,7 @@
           (item.action === "investigate" ? "Отчёт стажёру: " : "Сообщение пользователю: ") +
           (delivery ? (notificationText[delivery.status] || delivery.status) :
             "Ранее не отслеживалось") +
-          (delivery?.last_error ? " · " + delivery.last_error : "")
+          (delivery?.last_error ? " " + delivery.last_error : "")
         ));
         const info = create("div", "fw-card-meta");
         const buttons = create("div", "fw-card-actions");
@@ -383,7 +383,7 @@
         notify("");
         await Promise.all([refreshOwner(), refreshStaff()]);
       } else if (role === "trainee") {
-        $("fw-role-name").textContent = "Стажировка · Nyan Wallet";
+        $("fw-role-name").textContent = "Стажировка Nyan Wallet";
         $("fw-intro").textContent = "Ты готовишь финансовые заявки и передаёшь их владельцу. Без его решения никаких изменений в кошельках не происходит";
         $("fw-trainee-section").hidden = false;
         $("fw-my-section").hidden = false;

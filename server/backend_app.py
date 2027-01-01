@@ -218,7 +218,9 @@ def normalize_datetime(value: datetime | None) -> datetime | None:
 
 
 def serialize_transaction(tx: Transaction) -> dict:
+    from .transaction_display import display_transaction
     return {
+        **display_transaction(tx.operation_type, tx.description, tx.amount),
         "id": tx.id,
         "amount": tx.amount,
         "operation_type": tx.operation_type,

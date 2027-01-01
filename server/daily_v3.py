@@ -108,7 +108,7 @@ def claim(payload: Claim, init: str | None = Header(default=None, alias="X-Teleg
                 amount += MILESTONES.get(count,0)
             user.balance += amount
             session.add(core.Transaction(telegram_id=uid, amount=amount, operation_type="daily_v3_reward",
-                         description="Nyan Daily · " + payload.key, created_at=core.now_utc()))
+                         description="Нян Дейли", created_at=core.now_utc()))
             balance = user.balance
     return dict(ok=True, reward=amount, balance=balance)
 

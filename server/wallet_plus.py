@@ -83,6 +83,8 @@ def state(x_telegram_init_data:str=Header(default='')):
   p=profile(c,uid);rw=Reward.__table__;catalog=[dict(r) for r in c.execute(select(rw.c.id,rw.c.title,rw.c.cost,rw.c.is_active).order_by(rw.c.id)).mappings()]
   for r in catalog:r['base_cost']=r['cost'];r['cost']=effective_cost(c,r['id'],r['cost'])
   tx=core.Transaction.__table__;rows=[dict(r) for r in c.execute(select(tx).where(tx.c.telegram_id==uid).order_by(tx.c.id.desc()).limit(100)).mappings()]
+  from .transaction_display import display_transaction
+  for row in rows:row.update(display_transaction(row.get('operation_type'),row.get('description'),row.get('amount') or 0))
   ownnotes=[dict(r) for r in c.execute(select(notes).where(notes.c.user_id==uid)).mappings()]
   myrequests=[request_view(c,r,uid) for r in c.execute(select(requests).where(requests.c.user_id==uid).order_by(requests.c.created_at.desc()).limit(100)).mappings()]
   return {'ok':True,'is_owner':owner,'frozen':bool(p['frozen']),'wishlist_link':'https://t.me/nyancash_bot?startapp=wishlist_'+p['wishlist_token'],'wish_ids':list(c.execute(select(wishes.c.reward_id).where(wishes.c.user_id==uid)).scalars()),'catalog':catalog,'requests':myrequests,'transactions':rows,'notes':ownnotes,'sales':[dict(r) for r in c.execute(select(sales).order_by(sales.c.starts_at.desc())).mappings()] if owner else [],'drafts':[dict(r) for r in c.execute(select(drafts).order_by(drafts.c.id.desc()).limit(100)).mappings()] if owner else [],'server_time':now()}

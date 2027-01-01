@@ -93,7 +93,7 @@
       const card = element("section", undefined, "nc-card");
       card.append(picture(), element("strong", "Нянмишка"),
         element("p", "Осталось " + state.remaining + " из " + state.limit));
-      const buy = button(state.is_owner ? "Получить · владелец" : "Купить · " + state.price + " нянкоинов", () => {
+      const buy = button(state.is_owner ? "Получить владелец" : "Купить " + state.price + " нянкоинов", () => {
         if (confirm(state.is_owner ? "Получить Нянмишку без списания?" : "Купить Нянмишку за " + state.price + " нянкоинов?")) submit("buy", {});
       });
       buy.disabled = state.remaining <= 0;

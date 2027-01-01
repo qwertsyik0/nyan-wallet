@@ -156,7 +156,7 @@
                 </div>
                 ${required > 1 ? `<div class="daily-progress"><span style="width:${pct}%"></span></div>` : ""}
                 <div class="daily-task-footer">
-                    <div class="daily-task-status ${task.status === "reward_claimed" ? "daily-task-done" : task.status === "awaiting_confirmation" ? "daily-task-wait" : ""}">${required > 1 ? `${progress}/${required} · ` : ""}${esc(statusLabel(task.status))}</div>
+                    <div class="daily-task-status ${task.status === "reward_claimed" ? "daily-task-done" : task.status === "awaiting_confirmation" ? "daily-task-wait" : ""}">${required > 1 ? `${progress}/${required} ` : ""}${esc(statusLabel(task.status))}</div>
                     <button type="button" ${disabled ? "disabled" : ""}>${esc(actionText(task))}</button>
                 </div>
             `;
@@ -376,7 +376,7 @@
             const stats = task.stats || {};
             row.innerHTML = `
                 <div class="owner-task-row-head">
-                    <div><div class="owner-task-row-title">${esc(nyanCurrencyDisplay(task.title))}</div><div class="owner-task-row-meta">${esc(task.task_type)} · ${esc(task.action_type || "без действия")} · +${task.reward_amount} 🐾 · выполнено ${stats.reward_claimed || 0}</div></div>
+                    <div><div class="owner-task-row-title">${esc(nyanCurrencyDisplay(task.title))}</div><div class="owner-task-row-meta">${esc(({automatic:"Автоматическое",manual:"Ручное",link:"По ссылке"})[task.task_type] || "Задание")} ${esc(({open_catalog:"Открыть каталог",open_earn:"Открыть заработок",open_profile:"Открыть профиль",promo_redeem:"Активировать промокод",referral_completed:"Пригласить друга",custom_event:"Событие"})[task.action_type] || "Без действия")} +${task.reward_amount} 🐾 выполнено ${stats.reward_claimed || 0}</div></div>
                     <div class="owner-task-pill ${task.enabled ? "" : "off"}">${task.enabled ? "активно" : "выключено"}</div>
                 </div>
                 <div class="owner-task-actions"></div>
@@ -467,7 +467,7 @@
             const who = item.username ? `@${item.username}` : (item.first_name || `ID ${item.telegram_id}`);
             const row = document.createElement("div");
             row.className = "task-review-row";
-            row.innerHTML = `<div class="owner-task-row-title">${esc(item.task.title)}</div><div class="owner-task-row-meta">${esc(who)} · ID ${item.telegram_id} · ${fmt(item.updated_at)}</div>${item.note ? `<div class="task-review-note">${esc(item.note)}</div>` : ""}<div class="owner-task-actions"></div>`;
+            row.innerHTML = `<div class="owner-task-row-title">${esc(item.task.title)}</div><div class="owner-task-row-meta">${esc(who)} ID ${item.telegram_id} ${fmt(item.updated_at)}</div>${item.note ? `<div class="task-review-note">${esc(item.note)}</div>` : ""}<div class="owner-task-actions"></div>`;
             const actions = row.querySelector(".owner-task-actions");
             actions.append(smallButton("Подтвердить", "", () => reviewAction(item.progress_id, "approve")), smallButton("Отклонить", "danger", () => reviewAction(item.progress_id, "reject")));
             box.appendChild(row);

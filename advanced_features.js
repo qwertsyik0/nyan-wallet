@@ -305,7 +305,7 @@ async function loadOwnerRewards() {
         const r = await fetch(`${API_ADV}/api/owner/catalog`, { headers: advHeaders() });
         const d = await advJson(r);
         if (!r.ok) throw new Error(d.detail || "Ошибка каталога");
-        box.innerHTML = d.rewards?.length ? d.rewards.map(x => `<div class="adv-row" data-rid="${x.id}"><div class="adv-row-title">${advEsc(x.title)} · ${x.cost} 🐾</div><div class="adv-row-meta">${x.is_active ? "активна" : "отключена"}${x.stock_limit != null ? ` · ${x.stock_used}/${x.stock_limit}` : " · без лимита"}</div><div class="adv-actions"><button class="adv-r-edit" type="button">Изменить</button><button class="adv-r-toggle secondary" type="button">${x.is_active ? "Отключить" : "Включить"}</button></div></div>`).join("") : `<div class="adv-sub">Наград пока нет</div>`;
+        box.innerHTML = d.rewards?.length ? d.rewards.map(x => `<div class="adv-row" data-rid="${x.id}"><div class="adv-row-title">${advEsc(x.title)} ${x.cost} 🐾</div><div class="adv-row-meta">${x.is_active ? "активна" : "отключена"}${x.stock_limit != null ? ` ${x.stock_used}/${x.stock_limit}` : " без лимита"}</div><div class="adv-actions"><button class="adv-r-edit" type="button">Изменить</button><button class="adv-r-toggle secondary" type="button">${x.is_active ? "Отключить" : "Включить"}</button></div></div>`).join("") : `<div class="adv-sub">Наград пока нет</div>`;
         for (const row of box.querySelectorAll("[data-rid]")) {
             const item = d.rewards.find(x => String(x.id) === row.dataset.rid);
             row.querySelector(".adv-r-edit")?.addEventListener("click", () => editAdvReward(item));
@@ -349,7 +349,7 @@ async function loadAdvancedRequests() {
     try {
         const r = await fetch(`${API_ADV}/api/owner/spend-requests-advanced`, { headers: advHeaders() }); const d = await advJson(r); if (!r.ok) throw new Error(d.detail || "Ошибка заявок");
         const labels = { pending: "создана", processing: "в работе", fulfilled: "выдано", cancelled: "отменена" };
-        box.innerHTML = d.requests?.length ? d.requests.map(x => `<div class="adv-row" data-qid="${x.id}"><div class="adv-row-title">#${x.id} · ${advEsc(x.reward_title)}</div><div class="adv-row-meta">${x.username ? `@${advEsc(x.username)}` : advEsc(x.first_name || x.telegram_id)} · ${x.cost} 🐾 · ${labels[x.status] || x.status}${x.comment ? `<br>Комментарий: ${advEsc(x.comment)}` : ""}</div>${x.status !== "fulfilled" && x.status !== "cancelled" ? `<div class="adv-actions"><button data-status="processing" type="button">В работу</button><button data-status="fulfilled" type="button">Выдано</button><button data-status="cancelled" class="secondary" type="button">Отменить</button></div>` : ""}</div>`).join("") : `<div class="adv-sub">Заявок пока нет</div>`;
+        box.innerHTML = d.requests?.length ? d.requests.map(x => `<div class="adv-row" data-qid="${x.id}"><div class="adv-row-title">#${x.id} ${advEsc(x.reward_title)}</div><div class="adv-row-meta">${x.username ? `@${advEsc(x.username)}` : advEsc(x.first_name || x.telegram_id)} ${x.cost} 🐾 ${labels[x.status] || x.status}${x.comment ? `<br>Комментарий: ${advEsc(x.comment)}` : ""}</div>${x.status !== "fulfilled" && x.status !== "cancelled" ? `<div class="adv-actions"><button data-status="processing" type="button">В работу</button><button data-status="fulfilled" type="button">Выдано</button><button data-status="cancelled" class="secondary" type="button">Отменить</button></div>` : ""}</div>`).join("") : `<div class="adv-sub">Заявок пока нет</div>`;
         for (const row of box.querySelectorAll("[data-qid]")) for (const b of row.querySelectorAll("[data-status]")) b.addEventListener("click", () => changeRequestStatus(row.dataset.qid, b.dataset.status));
     } catch (e) { box.innerHTML = `<div class="adv-sub">${advEsc(e.message)}</div>`; }
 }
@@ -375,9 +375,9 @@ async function loadOwnerEvents() {
     const r = await fetch(`${API_ADV}/api/owner/events`, { headers: advHeaders() }); const d = await advJson(r); if (!r.ok) return;
     box.innerHTML = d.events?.length ? d.events.map(x => {
         const delivery = Number(x.notification_total || 0) > 0
-            ? `<br>ЛС: ${Number(x.notification_sent || 0)}/${Number(x.notification_total || 0)}${Number(x.notification_failed || 0) ? ` · ошибок ${Number(x.notification_failed || 0)}` : ""}`
+            ? `<br>ЛС: ${Number(x.notification_sent || 0)}/${Number(x.notification_total || 0)}${Number(x.notification_failed || 0) ? ` ошибок ${Number(x.notification_failed || 0)}` : ""}`
             : "";
-        return `<div class="adv-row" data-eid="${x.id}"><div class="adv-row-title">${advEsc(x.title)} ${x.badge ? `· ${advEsc(x.badge)}` : ""}</div><div class="adv-row-meta">${x.is_active ? "включено" : "выключено"} · до ${advDate(x.ends_at)}${delivery}</div><div class="adv-actions"><button type="button">${x.is_active ? "Отключить" : "Включить"}</button></div></div>`;
+        return `<div class="adv-row" data-eid="${x.id}"><div class="adv-row-title">${advEsc(x.title)} ${x.badge ? `· ${advEsc(x.badge)}` : ""}</div><div class="adv-row-meta">${x.is_active ? "включено" : "выключено"} до ${advDate(x.ends_at)}${delivery}</div><div class="adv-actions"><button type="button">${x.is_active ? "Отключить" : "Включить"}</button></div></div>`;
     }).join("") : `<div class="adv-sub">Событий пока нет</div>`;
     for (const row of box.querySelectorAll("[data-eid]")) row.querySelector("button")?.addEventListener("click", async () => { await fetch(`${API_ADV}/api/owner/events/${row.dataset.eid}/toggle`, { method: "POST", headers: advHeaders(true) }); await loadOwnerEvents(); });
 }

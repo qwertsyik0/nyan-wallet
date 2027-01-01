@@ -185,7 +185,7 @@ function renderWalletBadge(selected) {
         badge.className = "ach-wallet-badge";
         badge.innerHTML = `${achIcon(selected.icon)}<span>${achEsc(selected.title)}</span>`;
     }
-    badge.title = `${selected.title} · надето`;
+    badge.title = `${selected.title} надето`;
 }
 
 function renderPurchasedNameBadge(purchased) {
@@ -249,7 +249,7 @@ function renderAchievements(data) {
     const count = document.getElementById("ach-count");
     if (count) count.textContent = `${data.unlocked_count + specials.length} / ${data.total + specials.length}`;
     const entrySub = document.getElementById("ach-entry-sub");
-    if (entrySub) entrySub.textContent = `${data.unlocked_count} достижений · ${specials.length} особых наград`;
+    if (entrySub) entrySub.textContent = `${data.unlocked_count} достижений ${specials.length} особых наград`;
 
     const selectedBox = document.getElementById("ach-selected");
     if (selectedBox) {

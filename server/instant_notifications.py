@@ -38,13 +38,14 @@ def _notify_owner_after_audit_insert(mapper, connection, target: AdminAudit) -> 
     if not core.OWNER_TELEGRAM_ID or target.action in OWNER_SILENT_AUDIT_ACTIONS:
         return
 
-    title = ACTION_LABELS.get(target.action, target.action)
-    lines = ["🐾 Nyan Wallet", title]
+    from .transaction_display import clean_text
+    title = ACTION_LABELS.get(target.action, "Действие владельца")
+    lines = ["🐾 Нян Валлет", title]
 
     if target.target_telegram_id:
         lines.append(f"Telegram ID: {target.target_telegram_id}")
     if target.details:
-        lines.append(target.details)
+        lines.append(clean_text(target.details))
 
     from .telegram_relay import queue_audit_notice, relay_enabled
     if relay_enabled():

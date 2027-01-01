@@ -385,28 +385,39 @@ function operationLabel(type) {
     return labels[type] || "Операция";
 }
 
+function transactionDisplay(tx) {
+    if (tx.display_title) return [tx.display_title, tx.display_description || ""];
+    if (tx.operation_type === "daily_v3_reward" || /Нян Дейли|Нян Дейли/i.test(tx.description || "")) {
+        return ["Нян Дейли", ""];
+    }
+    const title = operationLabel(tx.operation_type);
+    const detail = String(tx.description || "").replace(/[·•]+/g, " ").replace(/\s+/g, " ").trim();
+    return [title, detail === title ? "" : detail];
+}
+
 function createTransactionRow(tx, compact = false) {
     const row = document.createElement("div");
     row.className = compact ? "transaction-row compact" : "transaction-row";
-
     const info = document.createElement("div");
     info.className = "transaction-info";
-
+    const [title, description] = transactionDisplay(tx);
     const text = document.createElement("div");
     text.className = "transaction-text";
-    text.textContent = tx.description || operationLabel(tx.operation_type);
-
+    text.textContent = title;
+    info.appendChild(text);
+    if (description) {
+        const detail = document.createElement("div");
+        detail.className = "transaction-meta";
+        detail.textContent = description;
+        info.appendChild(detail);
+    }
     const meta = document.createElement("div");
     meta.className = "transaction-meta";
-    const parts = [operationLabel(tx.operation_type), formatDate(tx.created_at)].filter(Boolean);
-    meta.textContent = parts.join(" · ");
-
+    meta.textContent = formatDate(tx.created_at);
+    info.appendChild(meta);
     const amount = document.createElement("div");
     amount.className = `transaction-amount ${tx.amount < 0 ? "negative" : "positive"}`;
     amount.textContent = `${tx.amount > 0 ? "+" : ""}${tx.amount} 🐾`;
-
-    info.appendChild(text);
-    info.appendChild(meta);
     row.appendChild(info);
     row.appendChild(amount);
     return row;
@@ -481,7 +492,7 @@ async function loadOwnerUsers(query = ownerUserSearch?.value.trim() || "") {
                 name.textContent = displayUserName(user);
                 const meta = document.createElement("div");
                 meta.className = "owner-user-row-meta";
-                meta.textContent = `ID ${user.telegram_id} · ${formatDate(user.last_seen_at) || "нет активности"}`;
+                meta.textContent = `ID ${user.telegram_id} ${formatDate(user.last_seen_at) || "нет активности"}`;
                 const balance = document.createElement("div");
                 balance.className = "owner-user-row-balance";
                 balance.textContent = user.unlimited_balance ? "∞ 🐾" : `${user.balance} 🐾`;
@@ -524,7 +535,7 @@ async function selectOwnerUser(telegramId) {
         const user = data.user;
         selectedOwnerUserId = user.telegram_id;
         selectedUserName.textContent = displayUserName(user);
-        selectedUserMeta.textContent = `Telegram ID ${user.telegram_id}${user.last_seen_at ? ` · был в кошельке ${formatDate(user.last_seen_at)}` : ""}`;
+        selectedUserMeta.textContent = `Telegram ID ${user.telegram_id}${user.last_seen_at ? ` был в кошельке ${formatDate(user.last_seen_at)}` : ""}`;
         selectedUserBalance.textContent = user.unlimited_balance ? "∞ 🐾" : `${user.balance} 🐾`;
         ownerUserCard.hidden = false;
         await refreshSelectedBanStatus();
@@ -565,7 +576,7 @@ async function refreshSelectedBanStatus() {
 
         if (ownerBanStatus) {
             if (selectedOwnerUserBlocked) {
-                const reason = data?.ban?.reason ? ` · ${data.ban.reason}` : "";
+                const reason = data?.ban?.reason ? ` ${data.ban.reason}` : "";
                 ownerBanStatus.textContent = `Пользователь заблокирован${reason}`;
             } else {
                 ownerBanStatus.textContent = "Пользователь не заблокирован";
@@ -729,8 +740,8 @@ function renderPromoList(items) {
         const meta = document.createElement("div");
         meta.className = "owner-promo-meta";
         const limit = promo.max_uses == null ? "без лимита" : `${promo.uses_count}/${promo.max_uses}`;
-        const expiry = promo.expires_at ? ` · до ${formatDate(promo.expires_at)}` : "";
-        meta.textContent = `${promo.uses_count} активаций · ${limit}${expiry}`;
+        const expiry = promo.expires_at ? ` до ${formatDate(promo.expires_at)}` : "";
+        meta.textContent = `${promo.uses_count} активаций ${limit}${expiry}`;
 
         const reward = document.createElement("div");
         reward.className = "owner-promo-reward";
@@ -854,7 +865,7 @@ function applyUserState(user) {
 
     if (user.unlimited_balance) {
         balanceEl.textContent = "∞";
-        currencyNameEl.textContent = "нянкоинов · владелец";
+        currencyNameEl.textContent = "нянкоинов";
         ownerButton.hidden = false;
     } else {
         balanceEl.textContent = user.balance ?? 0;
@@ -885,7 +896,7 @@ function scheduleWalletRetry() {
     const showCountdown = () => {
         const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
         const message = "соединение временно недоступно";
-        const detail = "автоматическая проверка через " + seconds + " с · попытка " + (walletFailureCount + 1)
+        const detail = "автоматическая проверка через " + seconds + " с попытка " + (walletFailureCount + 1)
             + (walletFailureDiagnostic ? "\nдиагностика: " + walletFailureDiagnostic : "");
         if (!initialLoadFinished) {
             updateBootStatus(message, detail, true);
@@ -944,7 +955,7 @@ async function loadWallet() {
         window.__nyanBootRecovering = true;
         loadingView?.classList.remove("hidden");
         if (walletFailureCount > 0) {
-            updateBootStatus("повторно подключаемся", "проверяем доступность кошелька · попытка " + (walletFailureCount + 1));
+            updateBootStatus("повторно подключаемся", "проверяем доступность кошелька попытка " + (walletFailureCount + 1));
         } else {
             updateBootStatus("подключаемся к кошельку", "запрашиваем данные вашего кошелька");
         }
@@ -1002,7 +1013,7 @@ async function loadWallet() {
             outcome,
             timeoutTriggered ? "тайм-аут" : errorName,
             seconds + " с"
-        ].join(" · ");
+        ].join(" ");
 
         // A TypeError in UI rendering after HTTP 200 is not a network failure.
         // Do not trap the user in a bogus connection-retry loop.
@@ -1069,7 +1080,7 @@ function surveyPercentBar(option) {
     label.textContent = option.label;
 
     const value = document.createElement("strong");
-    value.textContent = `${option.count} · ${option.percent}%`;
+    value.textContent = `${option.count} ${option.percent}%`;
 
     const track = document.createElement("div");
     track.className = "owner-survey-track";
@@ -1101,7 +1112,7 @@ async function loadOwnerSurveyResults() {
         if (!response.ok) throw new Error(data?.detail || "Не удалось загрузить результаты опроса");
 
         ownerSurveyStatus.textContent = data.total
-            ? `Прошли: ${data.total} · выдано: ${data.total_rewards} 🐾`
+            ? `Прошли: ${data.total} выдано: ${data.total_rewards} 🐾`
             : "Пока никто не прошёл опрос";
 
         const stats = document.createElement("div");
@@ -1148,7 +1159,7 @@ async function loadOwnerSurveyResults() {
 
                 const head = document.createElement("div");
                 head.className = "owner-survey-comment-head";
-                head.textContent = `${item.name} · ${formatDate(item.created_at)}`;
+                head.textContent = `${item.name} ${formatDate(item.created_at)}`;
 
                 const text = document.createElement("div");
                 text.className = "owner-survey-comment-text";
@@ -1171,7 +1182,7 @@ async function loadOwnerSurveyResults() {
             const left = document.createElement("div");
             left.innerHTML = `<strong></strong><span></span>`;
             left.querySelector("strong").textContent = item.name;
-            left.querySelector("span").textContent = `${formatDate(item.created_at)} · +${item.reward_amount} 🐾`;
+            left.querySelector("span").textContent = `${formatDate(item.created_at)} +${item.reward_amount} 🐾`;
 
             const channel = document.createElement("div");
             channel.className = "owner-survey-participant-answer";

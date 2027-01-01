@@ -88,28 +88,20 @@ def _tx_notice(mapper, connection, target: core.Transaction) -> None:
     amount = int(target.amount)
     if amount == 0:
         return
-    description = " ".join((target.description or "").split())[:500]
-    operation = target.operation_type or "operation"
-    verb = (f"Вам начислено +{amount} 🐾." if amount > 0
-            else f"С вашего баланса списано {abs(amount)} 🐾.")
-    body = verb + (f"\nПричина: {description}" if description else "")
+    from .transaction_display import display_transaction
+    display = display_transaction(target.operation_type, target.description, amount)
+    title = display["display_title"]
+    description = display["display_description"]
+    verb = (f"Вам начислено +{amount} 🐾" if amount > 0
+            else f"С вашего баланса списано {abs(amount)} 🐾")
+    body = f"{verb}\n{title}" + (f"\n{description}" if description else "")
     connection.execute(TelegramRelayMessage.__table__.insert().values(
         **_new_message(f"transaction:{target.id}:user", target.telegram_id, body)
     ))
-
-    # The owner sees financial events independently of whether a user can
-    # receive bot messages; do not let failed delivery affect the ledger.
-    if (
-        core.OWNER_TELEGRAM_ID
-        and int(target.telegram_id) != int(core.OWNER_TELEGRAM_ID)
-        and operation not in OWNER_SILENT_REWARD_OPERATIONS
-    ):
-        owner_body = (
-            f"🐾 Nyan Wallet\nОперация: {operation}\n"
-            f"Telegram ID: {target.telegram_id}\n"
-            f"Сумма: {amount:+d} 🐾"
-            + (f"\nПричина: {description}" if description else "")
-        )
+    if (core.OWNER_TELEGRAM_ID and int(target.telegram_id) != int(core.OWNER_TELEGRAM_ID)
+            and target.operation_type not in OWNER_SILENT_REWARD_OPERATIONS):
+        owner_body = (f"🐾 Нян Валлет\n{title}\nTelegram ID: {target.telegram_id}\n"
+                      f"Сумма: {amount:+d} 🐾" + (f"\n{description}" if description else ""))
         connection.execute(TelegramRelayMessage.__table__.insert().values(
             **_new_message(f"transaction:{target.id}:owner", core.OWNER_TELEGRAM_ID, owner_body)
         ))
@@ -160,11 +152,12 @@ def pull_messages(
             row.lease_token = secrets.token_hex(20)
             row.lease_until = timestamp + timedelta(seconds=90)
             row.attempts += 1
+            from .transaction_display import clean_pending_notice
             output.append({
                 "id": row.id,
                 "lease_token": row.lease_token,
                 "chat_id": row.chat_id,
-                "text": row.body,
+                "text": clean_pending_notice(row.body),
             })
     return {"ok": True, "items": output}
 

@@ -198,7 +198,7 @@ function renderMyRequests(items) {
         row.innerHTML = `
             <div class="feature-request-main">
                 <div class="feature-request-title">${escapeHtml(item.reward_title)}</div>
-                <div class="feature-request-meta">#${item.id} · ${item.cost} 🐾 · ${extFormatDate(item.created_at)}</div>
+                <div class="feature-request-meta">#${item.id} ${item.cost} 🐾 ${extFormatDate(item.created_at)}</div>
             </div>
             <div class="feature-status-pill ${done ? "done" : ""}">${done ? "выдано" : "в обработке"}</div>
         `;
@@ -364,7 +364,7 @@ function renderRewards(items) {
                 <div>
                     <h3>${escapeHtml(nyanCurrencyDisplay(reward.title))}</h3>
                     <p>${escapeHtml(nyanCurrencyDisplay(reward.description || ""))}</p>
-                    ${labels.length ? `<div class="feature-inline-list">${escapeHtml(labels.join(" · "))}</div>` : ""}
+                    ${labels.length ? `<div class="feature-inline-list">${escapeHtml(labels.join(" "))}</div>` : ""}
                 </div>
                 <div class="feature-price">${reward.cost} 🐾</div>
             </div>
@@ -449,7 +449,7 @@ async function loadOwnerRequests() {
             row.className = "owner-extra-row";
             const who = item.username ? `@${item.username}` : (item.first_name || `ID ${item.telegram_id}`);
             row.innerHTML = `
-                <div class="owner-extra-top"><div><div class="owner-extra-title">#${item.id} · ${escapeHtml(item.reward_title)}</div><div class="owner-extra-meta">${escapeHtml(who)} · ID ${item.telegram_id} · ${item.cost} 🐾 · ${extFormatDate(item.created_at)}</div></div><div class="feature-status-pill ${item.status === "fulfilled" ? "done" : ""}">${item.status === "fulfilled" ? "выдано" : "ожидает"}</div></div>
+                <div class="owner-extra-top"><div><div class="owner-extra-title">#${item.id} ${escapeHtml(item.reward_title)}</div><div class="owner-extra-meta">${escapeHtml(who)} ID ${item.telegram_id} ${item.cost} 🐾 ${extFormatDate(item.created_at)}</div></div><div class="feature-status-pill ${item.status === "fulfilled" ? "done" : ""}">${item.status === "fulfilled" ? "выдано" : "ожидает"}</div></div>
             `;
             if (item.status === "pending") {
                 const actions = document.createElement("div");
@@ -504,7 +504,7 @@ async function loadPromoManagement() {
             row.className = "owner-extra-row";
             const limit = promo.max_uses == null ? "без лимита" : `${promo.uses_count}/${promo.max_uses}`;
             row.innerHTML = `
-                <div class="owner-extra-top"><div><div class="owner-extra-title">${escapeHtml(promo.code)}</div><div class="owner-extra-meta">+${promo.reward_amount} 🐾 · ${limit}${promo.expires_at ? ` · до ${extFormatDate(promo.expires_at)}` : ""}</div></div><div class="feature-status-pill ${promo.is_active ? "" : "done"}">${promo.is_active ? "активен" : "выключен"}</div></div>
+                <div class="owner-extra-top"><div><div class="owner-extra-title">${escapeHtml(promo.code)}</div><div class="owner-extra-meta">+${promo.reward_amount} 🐾 ${limit}${promo.expires_at ? ` до ${extFormatDate(promo.expires_at)}` : ""}</div></div><div class="feature-status-pill ${promo.is_active ? "" : "done"}">${promo.is_active ? "активен" : "выключен"}</div></div>
                 <div class="owner-extra-actions"></div>
                 <div class="feature-inline-list" hidden></div>
             `;
@@ -566,7 +566,7 @@ async function showPromoRedemptions(promo, row) {
         }
         details.innerHTML = data.items.map((item) => {
             const who = item.username ? `@${item.username}` : (item.first_name || `ID ${item.telegram_id}`);
-            return `${escapeHtml(who)} · ID ${item.telegram_id} · +${item.reward_amount} 🐾 · ${extFormatDate(item.created_at)}`;
+            return `${escapeHtml(who)} ID ${item.telegram_id} +${item.reward_amount} 🐾 ${extFormatDate(item.created_at)}`;
         }).join("<br>");
     } catch (error) {
         details.textContent = error.message || "Ошибка загрузки";
@@ -620,7 +620,7 @@ async function loadOwnerAudit() {
         for (const item of data.items.slice(0, 40)) {
             const row = document.createElement("div");
             row.className = "audit-item";
-            row.innerHTML = `<div class="audit-title">${escapeHtml(labels[item.action] || item.action)}</div><div class="audit-meta">${escapeHtml(item.details || "")}${item.target_telegram_id ? ` · ID ${item.target_telegram_id}` : ""} · ${extFormatDate(item.created_at)}</div>`;
+            row.innerHTML = `<div class="audit-title">${escapeHtml(labels[item.action] || item.action)}</div><div class="audit-meta">${escapeHtml(item.details || "")}${item.target_telegram_id ? ` ID ${item.target_telegram_id}` : ""} ${extFormatDate(item.created_at)}</div>`;
             box.appendChild(row);
         }
     } catch (error) {

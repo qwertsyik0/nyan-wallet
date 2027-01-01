@@ -34,11 +34,11 @@
     view.innerHTML = `<div class="nd-wrap">
       <header class="nd-header"><button type="button" class="nd-back" aria-label="Назад"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <img src="./assets/daily-v3/daily.svg" width="48" height="48" alt="">
-        <div><h1>Nyan Daily</h1><p>Ежедневные задания</p></div></header>
+        <div><h1>Нян Дейли</h1><p>Ежедневные задания</p></div></header>
       <section class="nd-panel"><div class="nd-line"><strong>Сегодня</strong><b>${count} из 4</b></div>
         <div class="nd-track"><span style="width:${count*25}%"></span></div>
-        <p>До обновления <b class="nd-timer"></b> · МСК</p></section>
-      <section class="nd-panel nd-streak">${icon(6)}<div><strong>Серия · ${state.streak} дн.</strong>
+        <p>До обновления <b class="nd-timer"></b> МСК</p></section>
+      <section class="nd-panel nd-streak">${icon(6)}<div><strong>Серия ${state.streak} дн.</strong>
         <p>Бонусы за 3, 7, 14 и 30 дней: +5, +15, +30 и +60</p></div></section>
       <div class="nd-tasks">${state.tasks.map(t => `<section class="nd-panel nd-task">
         <div class="nd-line">${icon(t.icon)}<div class="nd-copy"><strong>${esc(t.title)}</strong><p>${esc(t.description)}</p></div><b>+${t.reward}</b></div>
@@ -46,7 +46,7 @@
         <div class="nd-options">${t.choices.map((c,i) => `<button data-key="${t.key}" data-answer="${i}">${esc(c)}</button>`).join("")}</div>` : ""}
         ${t.claimed ? '<p class="nd-done">Получено</p>' : t.question ? "" :
         `<button class="nd-claim" data-key="${t.key}">Забрать награду</button>`}</section>`).join("")}</div>
-      <section class="nd-panel"><strong>Бонус за все задания · +3</strong>
+      <section class="nd-panel"><strong>Бонус за все задания +3</strong>
       <button class="nd-claim" data-key="complete" ${!state.complete || state.bonus ? "disabled" : ""}>${state.bonus ? "Получено" : "Забрать бонус"}</button></section>
       <button class="nd-secret" data-key="secret" aria-label="Секрет дня" title="Секрет дня" ${state.secret ? "disabled" : ""}>${icon(5)} ${state.secret ? "Секрет найден" : ""}</button>
       <p class="nd-message" role="status" aria-live="polite"></p></div>`;

@@ -290,7 +290,7 @@
             preview.querySelector("strong").textContent = canonicalRecipient.label;
             preview.querySelector("span").textContent =
                 canonicalRecipient.wallet_address +
-                (canonicalRecipient.username ? " · @" + canonicalRecipient.username : "");
+                (canonicalRecipient.username ? " @" + canonicalRecipient.username : "");
             preview.hidden = false;
             document.getElementById("transfer-send").hidden = false;
             document.getElementById("transfer-change").hidden = false;

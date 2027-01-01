@@ -110,6 +110,12 @@ def buy(p: Purchase, x_telegram_init_data: str = Header(default="")):
         session.execute(items.insert().values(serial=serial, owner_id=uid, created_at=now))
         session.execute(events.insert().values(serial=serial, actor_id=uid, recipient_id=uid,
             kind="purchase", operation_id=str(p.operation_id), message="", created_at=now))
+        from . import telegram_relay as relay
+        if relay.relay_enabled():
+            caption = f"🎉 Вы купили себе коллекционный подарок!\n🧸 Нянмишка #{serial:03} / {LIMIT:03}"
+            envelope = "NYAN_TG_GIFT_V1:" + json.dumps({"caption": caption}, ensure_ascii=False)
+            session.connection().execute(relay.TelegramRelayMessage.__table__.insert().values(
+                **relay._new_message(f"collectible:{uid}:{p.operation_id}:purchase", uid, envelope)))
         return {"ok": True, "serial": serial}
 
 @router.post("/transfer")
