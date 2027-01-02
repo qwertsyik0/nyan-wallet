@@ -855,9 +855,9 @@ function applyUserState(user) {
     currentUser = user;
     usernameEl.textContent = user.first_name || user.username || "пользователь";
     if (walletNumberEl) {
-        walletNumberEl.textContent = user.is_owner
+        walletNumberEl.textContent = user.wallet_number || (user.is_owner
             ? OWNER_WALLET_NUMBER
-            : (user.wallet_number || createWalletNumber(user.telegram_id));
+            : createWalletNumber(user.telegram_id));
     }
     if (walletHolderEl) walletHolderEl.textContent = walletHolderName(user);
     if (walletStatusEl) walletStatusEl.textContent = user.is_owner ? "Владелец" : "Участник Нян";
