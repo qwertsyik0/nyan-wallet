@@ -327,12 +327,30 @@ def normalize_target(raw_target: str) -> str:
     return target
 
 
+# NYAN_CUSTOM_NUMBER_RESOLVER_V1
+def _nyan_custom_recipient(session, compact):
+    if not WALLET_ALIAS_RE.fullmatch(compact):
+        return None
+    digits = compact[4:]
+    custom = session.scalar(select(core.WalletCustomNumber.telegram_id).where(
+        core.WalletCustomNumber.number == digits))
+    if custom is None:
+        return None
+    alias_owner = session.scalar(select(WalletAlias.telegram_id).where(WalletAlias.alias == compact))
+    if alias_owner is not None and int(alias_owner) != int(custom):
+        raise HTTPException(status_code=409, detail="Номер совпадает с другим кошельком. Используйте Telegram ID получателя.")
+    return int(custom)
+
 def resolve_recipient_id(session: Session, raw_target: str) -> int:
     target = normalize_target(raw_target)
     canonical = target.upper()
     compact = re.sub(r"[\s-]+", "", canonical)
     if re.fullmatch(r"\d{12}", compact):
         compact = "NYAN" + compact
+
+    custom_id = _nyan_custom_recipient(session, compact)
+    if custom_id is not None:
+        return custom_id
 
     if WALLET_ALIAS_RE.fullmatch(compact):
         telegram_id = session.scalar(
