@@ -166,6 +166,9 @@ def format_wallet_alias(alias: str) -> str:
 
 
 def display_wallet_alias(user: core.User, alias: WalletAlias) -> str:
+    custom = core.get_custom_wallet_number(int(user.telegram_id))
+    if custom:
+        return custom
     if core.is_owner(int(user.telegram_id)) and alias.alias == OWNER_WALLET_ALIAS:
         return "7777 7777 7777"
     return format_wallet_alias(alias.alias)
@@ -283,9 +286,10 @@ def serialize_recipient(
     address: WalletAddress,
     alias: WalletAlias,
 ) -> dict[str, Any]:
+    custom = core.get_custom_wallet_number(int(user.telegram_id))
     return {
-        "wallet_address": display_wallet_alias(user, alias),
-        "wallet_address_compact": alias.alias,
+        "wallet_address": custom or display_wallet_alias(user, alias),
+        "wallet_address_compact": re.sub(r"\s+", "", custom) if custom else alias.alias,
         "technical_address": address.public_id,
         "username": user.username,
         "first_name": user.first_name,
