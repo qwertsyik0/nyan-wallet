@@ -15,7 +15,7 @@ HOME = Path.home()
 STAGE = HOME / "nyan-wallet-private/site-preparation"
 ENTRY = HOME / "domains/nyanwallet.ru/public_html/nyan_api.wsgi"
 
-def literal_database(source):
+def literal_database(source, setting="DATABASE_URL"):
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -24,23 +24,23 @@ def literal_database(source):
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             if node.func.attr in ("setdefault", "__setitem__") and len(node.args) >= 2:
                 if all(isinstance(a, ast.Constant) and isinstance(a.value, str) for a in node.args[:2]):
-                    if node.args[0].value == "DATABASE_URL":
+                    if node.args[0].value == setting:
                         return node.args[1].value
             if node.func.attr == "update" and node.args and isinstance(node.args[0], ast.Dict):
                 for key, value in zip(node.args[0].keys, node.args[0].values):
-                    if isinstance(key, ast.Constant) and key.value == "DATABASE_URL" and isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    if isinstance(key, ast.Constant) and key.value == setting and isinstance(value, ast.Constant) and isinstance(value.value, str):
                         return value.value
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
             for target in node.targets:
-                if isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant) and target.slice.value == "DATABASE_URL":
+                if isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant) and target.slice.value == setting:
                     return node.value.value
     return None
 
-def database_url():
-    if os.getenv("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
+def database_url(setting="DATABASE_URL"):
+    if os.getenv(setting):
+        return os.environ[setting]
     if ENTRY.is_file():
-        value = literal_database(ENTRY.read_text(encoding="utf-8", errors="replace"))
+        value = literal_database(ENTRY.read_text(encoding="utf-8", errors="replace"), setting)
         if value:
             return value
     for path in (STAGE / ".env", HOME / "nyan-wallet-private/.env",
@@ -48,7 +48,7 @@ def database_url():
         if not path.is_file():
             continue
         for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            match = re.match(r"^\s*(?:export\s+)?DATABASE_URL\s*=\s*(.*?)\s*$", line)
+            match = re.match(r"^\s*(?:export\s+)?" + re.escape(setting) + r"\s*=\s*(.*?)\s*$", line)
             if match:
                 value = match.group(1).strip()
                 if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
@@ -84,10 +84,22 @@ import secrets
 
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
+def queue_owner_copy(cur, owner, uid, ident, body):
+    copy = f"📋 Копия выдачи\nПолучатель Telegram ID {uid}\n{body}"
+    cur.execute("""INSERT INTO telegram_relay_outbox
+        (source_key,chat_id,body,state,attempts,created_at)
+        VALUES (%s,%s,%s,'pending',0,now()) ON CONFLICT (source_key) DO NOTHING""",
+        (f"manual-prize:{ident}:owner-copy:v1", owner, copy))
+
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] != "--issue" or not sys.argv[2].isdigit():
-        raise SystemExit("Использование: issue_random_prizes.py --issue TELEGRAM_ID")
-    UID = int(sys.argv[2])
+    if len(sys.argv) != 4 or sys.argv[1] != "--issue" or not all(x.isdigit() for x in sys.argv[2:]):
+        raise SystemExit("Использование: issue_random_prizes.py --issue USER_ID OWNER_ID")
+    UID, OWNER = map(int, sys.argv[2:])
+    if UID == OWNER or min(UID, OWNER) <= 0:
+        raise SystemExit("Некорректные ID.")
+    configured_owner = database_url("OWNER_TELEGRAM_ID")
+    if configured_owner and str(configured_owner).strip() != str(OWNER):
+        raise SystemExit("ID копии не совпадает с владельцем в конфигурации. Изменений нет.")
     url = database_url()
     if not url:
         raise SystemExit("DATABASE_URL не найден. Секреты не выводились.")
@@ -117,6 +129,9 @@ def main():
                 requests = cur.fetchall()
                 if len(requests) != 3 or any(r[1] != UID or "случайный подарок" not in r[2].lower() for r in requests):
                     raise RuntimeError("request mismatch")
+                cur.execute("SELECT 1 FROM users WHERE telegram_id=%s", (OWNER,))
+                if not cur.fetchone():
+                    raise RuntimeError("owner missing")
                 cur.execute("SELECT balance FROM users WHERE telegram_id=%s FOR UPDATE", (UID,))
                 if not cur.fetchone():
                     raise RuntimeError("user missing")
@@ -126,7 +141,12 @@ def main():
                     if existing:
                         if status != "fulfilled":
                             raise RuntimeError("inconsistent award status")
-                        results.append((ident, "уже выдано", existing[1] or "50 нянкоинов"))
+                        cur.execute("SELECT owner_comment FROM spend_request_meta WHERE request_id=%s", (ident,))
+                        saved = cur.fetchone()
+                        if not saved or not saved[0]:
+                            raise RuntimeError("award description missing")
+                        queue_owner_copy(cur, OWNER, UID, ident, saved[0])
+                        results.append((ident, "уже выдано, копия в очереди", existing[1] or "50 нянкоинов"))
                         continue
                     if status != "cancelled":
                         raise RuntimeError("request is not cancelled")
@@ -174,7 +194,8 @@ def main():
                     cur.execute("""INSERT INTO telegram_relay_outbox
                         (source_key,chat_id,body,state,attempts,created_at)
                         VALUES (%s,%s,%s,'pending',0,now())""", (f"manual-prize:{ident}:v1", UID, body))
-                    results.append((ident, "выдано, уведомление в очереди", code or "50 нянкоинов"))
+                    queue_owner_copy(cur, OWNER, UID, ident, body)
+                    results.append((ident, "выдано, уведомление и копия в очереди", code or "50 нянкоинов"))
         conn.close()
         for ident, state, prize in results:
             print(f"#{ident} | {state} | {prize}")
